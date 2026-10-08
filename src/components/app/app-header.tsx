@@ -1,7 +1,6 @@
-import { BellIcon } from "lucide-react";
+import { NotificationBell } from "@/components/app/notification-bell";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { UserMenu } from "@/components/app/user-menu";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
@@ -22,10 +21,7 @@ export function AppHeader({
         {workspaceName}
       </span>
       <div className="ml-auto flex items-center gap-1">
-        {/* Placeholder: the live notification bell arrives with SLICE-2 */}
-        <Button variant="ghost" size="icon" aria-label="Notifications">
-          <BellIcon />
-        </Button>
+        <NotificationBell />
         <ThemeToggle />
         <UserMenu name={userName} role={role} />
       </div>

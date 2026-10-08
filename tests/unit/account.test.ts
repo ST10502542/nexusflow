@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { account, member, user, workspace } from "@/server/db/schema";
@@ -61,6 +61,22 @@ describe("signupWithWorkspace", () => {
     expect(after.users - before.users).toBe(1);
     expect(after.workspaces - before.workspaces).toBe(1);
     expect(after.members - before.members).toBe(1);
+  });
+
+  it("cleans up the user when workspace creation fails", async () => {
+    // A trigger makes the workspace insert fail after the user exists.
+    db.run(sql`CREATE TRIGGER fail_ws BEFORE INSERT ON workspace WHEN NEW.name = 'Boom Co' BEGIN SELECT RAISE(ABORT, 'boom'); END`);
+    try {
+      const before = counts();
+      await expect(signupWithWorkspace({ ...valid, email: "boom@example.com", company: "Boom Co" })).rejects.toThrow();
+      expect(counts()).toEqual(before);
+      expect(db.select().from(user).where(eq(user.email, "boom@example.com")).get()).toBeUndefined();
+      // the email is free again, so a retry works
+      db.run(sql`DROP TRIGGER fail_ws`);
+      await expect(signupWithWorkspace({ ...valid, email: "boom@example.com", company: "Boom Co" })).resolves.toBeTruthy();
+    } finally {
+      db.run(sql`DROP TRIGGER IF EXISTS fail_ws`);
+    }
   });
 
   it("stores an invalid timezone as UTC", async () => {

@@ -9,6 +9,7 @@ import { deleteSessions, findMembership } from "@/server/db/identity";
 import { AppError } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
 import { signUpSchema, signupWithWorkspace } from "@/server/services/account";
+import { acceptInvite as acceptInviteService, acceptInviteSchema } from "@/server/services/invites";
 
 export const signUp = defineAction(
   signUpSchema,
@@ -50,6 +51,21 @@ export const signOut = defineAction(
   async () => {
     await auth.api.signOut({ headers: await headers() });
     redirect("/login");
+  },
+  { public: true },
+);
+
+export const acceptInvite = defineAction(
+  acceptInviteSchema,
+  async (input) => {
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+    rateLimit(`invite:${ip}`, 20, 15 * 60_000);
+    await acceptInviteService(input);
+    await auth.api.signInEmail({
+      body: { email: input.email, password: input.password },
+      headers: await headers(),
+    });
+    redirect("/dashboard");
   },
   { public: true },
 );

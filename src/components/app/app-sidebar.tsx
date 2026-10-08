@@ -33,8 +33,8 @@ const NAV: { label: string; href: string; icon: LucideIcon; ready: boolean; ai?:
   { label: "Projects", href: "/projects", icon: FolderKanbanIcon, ready: false },
   { label: "My Tasks", href: "/my-tasks", icon: ListChecksIcon, ready: false },
   { label: "Customers", href: "/customers", icon: ContactIcon, ready: false },
-  { label: "Team", href: "/team", icon: UsersIcon, ready: false },
-  { label: "Activity", href: "/activity", icon: ActivityIcon, ready: false },
+  { label: "Team", href: "/team", icon: UsersIcon, ready: true },
+  { label: "Activity", href: "/activity", icon: ActivityIcon, ready: true },
 ];
 
 export function AppSidebar() {

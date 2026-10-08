@@ -5,6 +5,10 @@ import { db } from "@/server/db";
 import { user } from "@/server/db/schema";
 import { rateLimit } from "@/server/rate-limit";
 import { signUpSchema } from "@/server/services/account";
+import { list as listActivity } from "@/server/services/activity";
+import { createInvite, getInviteState } from "@/server/services/invites";
+import { changeRole, removeMember } from "@/server/services/members";
+import { addMember, makeWorkspace, memberIdOf } from "../helpers";
 
 describe("rateLimit", () => {
   it("allows max hits per window, then throws RATE_LIMITED, then resets", () => {
@@ -51,4 +55,37 @@ describe("/api/auth route", () => {
 it("signup rejects passwords over 128 chars with a field error", () => {
   const r = signUpSchema.safeParse({ name: "A", email: "a@b.co", password: "x".repeat(129), company: "C" });
   expect(r.success).toBe(false);
+});
+
+describe("stockpiled invite links", () => {
+  const token = (url: string) => url.split("/").pop()!;
+
+  it("removing an admin revokes the invites they created, others stay valid", () => {
+    const ws = makeWorkspace();
+    const admin = addMember(ws, "admin");
+    const theirs = token(createInvite(admin.ctx, { role: "manager" }).url);
+    const owners = token(createInvite(ws.ctx, { role: "member" }).url);
+    removeMember(ws.ctx, { memberId: memberIdOf(admin.ctx.userId) });
+    expect(getInviteState(theirs).state).toBe("invalid");
+    expect(getInviteState(owners).state).toBe("valid");
+  });
+
+  it("demoting an admin revokes their invites; admin to admin-level change keeps them", () => {
+    const ws = makeWorkspace();
+    const admin = addMember(ws, "admin");
+    const link = token(createInvite(admin.ctx, { role: "member" }).url);
+    changeRole(ws.ctx, { memberId: memberIdOf(admin.ctx.userId), role: "admin" });
+    expect(getInviteState(link).state).toBe("valid");
+    changeRole(ws.ctx, { memberId: memberIdOf(admin.ctx.userId), role: "member" });
+    expect(getInviteState(link).state).toBe("invalid");
+  });
+});
+
+describe("activity paging input", () => {
+  it("clamps huge and NaN pages instead of crashing SQLite", () => {
+    const { ctx } = makeWorkspace();
+    expect(listActivity(ctx, { page: Infinity }).items).toEqual([]);
+    expect(listActivity(ctx, { page: 1e300 }).page).toBe(100_000);
+    expect(listActivity(ctx, { page: NaN }).page).toBe(1);
+  });
 });

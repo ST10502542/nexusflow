@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { db } from "@/server/db";
 import { member, user, workspace } from "@/server/db/schema";
 import type { Ctx } from "@/server/context";
@@ -25,3 +26,6 @@ export function addMember(ws: { ctx: Ctx }, role: Role) {
   db.insert(member).values({ workspaceId: ws.ctx.workspaceId, userId, role }).run();
   return { ctx: { ...ws.ctx, userId, userName: `User ${i}`, role } as Ctx };
 }
+
+/** member.id for a user (the id the team/role actions take). */
+export const memberIdOf = (userId: string) => db.select().from(member).where(eq(member.userId, userId)).get()!.id;

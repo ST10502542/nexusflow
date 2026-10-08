@@ -1,14 +1,16 @@
 // Pre-tenant identity lookups (before a ctx exists). Lives in db/** so raw db access stays contained.
-import { eq } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "./index";
-import { member, session, user, workspace } from "./schema";
+import { invite, member, session, user, workspace } from "./schema";
+import type { DbLike } from "./tenant";
 
 export const findUserByEmail = (email: string) =>
   db.select().from(user).where(eq(user.email, email.toLowerCase())).get();
 
 export const deleteUser = (userId: string) => db.delete(user).where(eq(user.id, userId)).run();
 
-export const deleteSessions = (userId: string) => db.delete(session).where(eq(session.userId, userId)).run();
+export const deleteSessions = (userId: string, tx?: DbLike) =>
+  (tx ?? db).delete(session).where(eq(session.userId, userId)).run();
 
 export const findMembership = (userId: string) =>
   db
@@ -22,3 +24,32 @@ export const findMembership = (userId: string) =>
     .innerJoin(workspace, eq(workspace.id, member.workspaceId))
     .where(eq(member.userId, userId))
     .get();
+
+// Invite lookups happen before any ctx exists (the invitee is signed out), keyed by token hash.
+export const findInviteByHash = (tokenHash: string) =>
+  db
+    .select({
+      id: invite.id,
+      workspaceId: invite.workspaceId,
+      workspaceName: workspace.name,
+      role: invite.role,
+      expiresAt: invite.expiresAt,
+      usedAt: invite.usedAt,
+      revokedAt: invite.revokedAt,
+    })
+    .from(invite)
+    .innerJoin(workspace, eq(workspace.id, invite.workspaceId))
+    .where(eq(invite.tokenHash, tokenHash))
+    .get();
+
+/** Atomic single-use claim: exactly one caller gets the row back. */
+export const claimInvite = (tokenHash: string, now: Date) =>
+  db
+    .update(invite)
+    .set({ usedAt: now })
+    .where(and(eq(invite.tokenHash, tokenHash), isNull(invite.usedAt), isNull(invite.revokedAt), gt(invite.expiresAt, now)))
+    .returning()
+    .get();
+
+export const unclaimInvite = (inviteId: string) =>
+  db.update(invite).set({ usedAt: null, usedByUserId: null }).where(eq(invite.id, inviteId)).run();

@@ -8,6 +8,8 @@ import { member } from "./schema";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export type DbLike = Db | Tx;
 export type TenantTable = AnySQLiteTable & { workspaceId: any; id: any };
+/** Tables with workspaceId but no id (join tables like team_member): where() only. */
+type Scoped = AnySQLiteTable & { workspaceId: any };
 type Row<T extends TenantTable> = T["$inferSelect"];
 type NewRow<T extends TenantTable> = Omit<T["$inferInsert"], "workspaceId"> & { workspaceId?: string };
 
@@ -16,7 +18,7 @@ export function tenant(ctx: { workspaceId: string }, tx?: Tx) {
   const d = (tx ?? db) as Db;
   const ws = ctx.workspaceId;
 
-  const where = (table: TenantTable, ...conds: (SQL | undefined)[]) =>
+  const where = (table: Scoped, ...conds: (SQL | undefined)[]) =>
     and(eq(table.workspaceId, ws), ...conds);
 
   return {
