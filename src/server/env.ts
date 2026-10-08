@@ -1,0 +1,27 @@
+import { z } from "zod";
+
+const DEV_SECRET = "dev-only-insecure-secret-change-me-0000000000";
+// `next build` runs with NODE_ENV=production but has no runtime secret; only enforce at real startup.
+const enforceSecret =
+  process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build";
+
+const schema = z.object({
+  DATABASE_URL: z.string().min(1).default("./data/nexusflow.db"),
+  UPLOAD_DIR: z.string().min(1).default("./data/uploads"),
+  BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_URL: z.string().min(1).default("http://localhost:3000"),
+  ASSISTANT_LLM: z.enum(["auto", "off"]).default("auto"),
+  OLLAMA_URL: z.string().min(1).default("http://localhost:11434"),
+  OLLAMA_MODEL: z.string().default(""),
+});
+
+const raw = { ...process.env };
+if (!raw.BETTER_AUTH_SECRET && !enforceSecret) raw.BETTER_AUTH_SECRET = DEV_SECRET;
+if (!raw.BETTER_AUTH_SECRET) {
+  throw new Error("BETTER_AUTH_SECRET is required in production (min 32 characters)");
+}
+if (enforceSecret && raw.BETTER_AUTH_SECRET.startsWith("replace-with-")) {
+  throw new Error("BETTER_AUTH_SECRET is still the .env.example placeholder; generate a random one");
+}
+
+export const env = schema.parse(raw);
