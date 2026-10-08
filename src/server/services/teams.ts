@@ -12,11 +12,9 @@ const isUnique = (e: unknown) => (e as { code?: string })?.code === "SQLITE_CONS
 export function listTeams(ctx: Ctx) {
   const t = tenant(ctx);
   const teams = t.list(team).sort((a, b) => a.name.localeCompare(b.name));
-  const members = t.db
-    .select({ teamId: teamMember.teamId, userId: user.id, name: user.name })
-    .from(teamMember)
+  const members = t
+    .select({ teamId: teamMember.teamId, userId: user.id, name: user.name }, teamMember)
     .innerJoin(user, eq(user.id, teamMember.userId))
-    .where(t.where(teamMember))
     .all();
   return teams.map((x) => ({
     id: x.id,
@@ -53,15 +51,10 @@ export function deleteTeam(ctx: Ctx, input: { teamId: string }) {
 export function setTeamMembers(ctx: Ctx, input: { teamId: string; userIds: string[] }) {
   assertCan(ctx, "team.manage");
   const userIds = [...new Set(input.userIds)];
-  tenant(ctx).db.transaction((tx) => {
-    const t = tenant(ctx, tx);
+  tenant(ctx).transaction((t) => {
     t.get(team, input.teamId);
     for (const id of userIds) t.assertMember(id);
-    tx.delete(teamMember).where(t.where(teamMember, eq(teamMember.teamId, input.teamId))).run();
-    if (userIds.length) {
-      tx.insert(teamMember)
-        .values(userIds.map((userId) => ({ teamId: input.teamId, userId, workspaceId: ctx.workspaceId })))
-        .run();
-    }
+    t.deleteWhere(teamMember, eq(teamMember.teamId, input.teamId));
+    t.insertMany(teamMember, userIds.map((userId) => ({ teamId: input.teamId, userId })));
   });
 }

@@ -122,5 +122,80 @@ export const activity = sqliteTable(
   (t) => [index("activity_ws_created_idx").on(t.workspaceId, t.createdAt), index("activity_project_idx").on(t.projectId)],
 );
 
+const updatedAt = () =>
+  ms("updated_at")
+    .notNull()
+    .$defaultFn(() => new Date());
+const dateCol = (name: string) => text(name); // date-only YYYY-MM-DD
+
+// CRUD for customers arrives in SLICE-6; the table ships now as the project.customerId FK target.
+export const customer = sqliteTable(
+  "customer",
+  {
+    id: id(),
+    workspaceId: wsId(),
+    name: text("name").notNull(),
+    contactName: text("contact_name"),
+    contactEmail: text("contact_email"),
+    phone: text("phone"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("customer_workspace_idx").on(t.workspaceId)],
+);
+
+export const PROJECT_STATUSES = ["planning", "active", "on_hold", "completed"] as const;
+export const project = sqliteTable(
+  "project",
+  {
+    id: id(),
+    workspaceId: wsId(),
+    name: text("name").notNull(),
+    description: text("description"),
+    teamId: text("team_id").references(() => team.id, { onDelete: "set null" }),
+    leadId: text("lead_id").references(() => user.id, { onDelete: "set null" }),
+    customerId: text("customer_id").references(() => customer.id, { onDelete: "set null" }),
+    startDate: dateCol("start_date"),
+    dueDate: dateCol("due_date"),
+    status: text("status", { enum: PROJECT_STATUSES }).notNull().default("planning"),
+    createdById: text("created_by_id").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("project_workspace_idx").on(t.workspaceId), index("project_team_idx").on(t.teamId)],
+);
+
+export const TASK_STATUSES = ["todo", "in_progress", "blocked", "done"] as const;
+export const TASK_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
+export const task = sqliteTable(
+  "task",
+  {
+    id: id(),
+    workspaceId: wsId(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    status: text("status", { enum: TASK_STATUSES }).notNull().default("todo"),
+    position: integer("position").notNull(),
+    priority: text("priority", { enum: TASK_PRIORITIES }).notNull().default("medium"),
+    assigneeId: text("assignee_id").references(() => user.id, { onDelete: "set null" }),
+    createdById: text("created_by_id")
+      .notNull()
+      .references(() => user.id),
+    dueDate: dateCol("due_date"),
+    completedAt: ms("completed_at"),
+    version: integer("version").notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("task_project_status_pos_idx").on(t.projectId, t.status, t.position),
+    index("task_ws_assignee_idx").on(t.workspaceId, t.assigneeId),
+  ],
+);
+
 /** Every table carrying workspaceId. Later slices append theirs. */
-export const TENANT_TABLES = [member, invite, team, teamMember, notification, activity] as const;
+export const TENANT_TABLES = [member, invite, team, teamMember, notification, activity, customer, project, task] as const;

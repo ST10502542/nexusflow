@@ -58,4 +58,28 @@ describe("tenant()", () => {
     addMember(a, "manager");
     expect(tenant(a.ctx).list(member)).toHaveLength(2);
   });
+
+  it("select / updateWhere / deleteWhere never touch another workspace's rows", () => {
+    const a = makeWorkspace();
+    const b = makeWorkspace();
+    const t = tenant(a.ctx);
+    expect(t.select({ id: member.id }, member).all()).toHaveLength(1);
+    t.updateWhere(member, { role: "admin", workspaceId: b.ctx.workspaceId }, eq(member.role, "owner"));
+    expect(db.select().from(member).where(eq(member.workspaceId, b.ctx.workspaceId)).get()?.role).toBe("owner");
+    expect(db.select().from(member).where(eq(member.userId, a.ctx.userId)).get()?.role).toBe("admin");
+    t.deleteWhere(member);
+    expect(db.select().from(member).where(eq(member.workspaceId, b.ctx.workspaceId)).all()).toHaveLength(1);
+    expect(db.select().from(member).where(eq(member.workspaceId, a.ctx.workspaceId)).all()).toHaveLength(0);
+  });
+
+  it("transaction rolls back on throw", () => {
+    const a = makeWorkspace();
+    expect(() =>
+      tenant(a.ctx).transaction((t) => {
+        t.deleteWhere(member);
+        throw new Error("boom");
+      }),
+    ).toThrow("boom");
+    expect(tenant(a.ctx).list(member)).toHaveLength(1);
+  });
 });

@@ -46,6 +46,7 @@ seed: npm run db:seed         (one-command setup: npm run setup && npm run dev)
 - 2026-10-09: better-sqlite3 loads on Windows/Node 24, so it is the chosen driver (no libsql fallback); transactions are synchronous.
 - 2026-10-09: Better Auth signUpEmail returns a synthetic user (no error) for a duplicate email; always confirm the user row exists before inserting dependent rows.
 - 2026-10-09: `.env*` is gitignored; `!.env.example` must stay after it. Pre-tenant lookups (user by email, membership) live in src/server/db/identity.ts, not services.
+- 2026-10-09: tenant(ctx) exposes no raw db. Services use t.select(fields, table, ...conds) (workspace filter pre-applied; chain joins/orderBy), t.insertMany/updateWhere/deleteWhere, and t.transaction((t) => ...) (sync). `unscopedDb` is for src/server/db/** only (guard test fails otherwise); pre-tenant writes go in db/identity.ts.
 
 ## Deeper docs
 - docs/architecture.md

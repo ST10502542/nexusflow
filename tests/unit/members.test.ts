@@ -1,7 +1,9 @@
 import { count, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { activity, member, session, team, teamMember, user } from "@/server/db/schema";
+import { activity, member, project, session, task, team, teamMember, user } from "@/server/db/schema";
+import { tenant } from "@/server/db/tenant";
+import { createProject } from "@/server/services/projects";
 import { listEmployees, removeMember } from "@/server/services/members";
 import { createTeam, deleteTeam, listTeams, renameTeam, setTeamMembers } from "@/server/services/teams";
 import { addMember, makeWorkspace, memberIdOf } from "../helpers";
@@ -76,5 +78,24 @@ describe("removeMember", () => {
     expect(db.select().from(user).where(eq(user.id, victim.ctx.userId)).get()?.name).toBe(victim.ctx.userName);
     const log = db.select().from(activity).where(eq(activity.workspaceId, ws.ctx.workspaceId)).all();
     expect(log).toMatchObject([{ action: "member.removed", actorName: ws.ctx.userName, itemName: victim.ctx.userName }]);
+  });
+
+  it("nulls the removed user's project lead and task assignee in this workspace only (NB-3)", () => {
+    const ws = makeWorkspace();
+    const victim = addMember(ws, "member");
+    const keep = addMember(ws, "member");
+    const p = createProject(ws.ctx, { name: "P", leadId: victim.ctx.userId }).id;
+    const kept = createProject(ws.ctx, { name: "K", leadId: keep.ctx.userId }).id;
+    const mk = (assigneeId: string) =>
+      tenant(ws.ctx).insert(task, { projectId: p, title: "t", position: 0, createdById: ws.ctx.userId, assigneeId }).id;
+    const t1 = mk(victim.ctx.userId);
+    const t2 = mk(keep.ctx.userId);
+
+    removeMember(ws.ctx, { memberId: memberIdOf(victim.ctx.userId) });
+
+    expect(db.select().from(project).where(eq(project.id, p)).get()?.leadId).toBeNull();
+    expect(db.select().from(project).where(eq(project.id, kept)).get()?.leadId).toBe(keep.ctx.userId);
+    expect(db.select().from(task).where(eq(task.id, t1)).get()?.assigneeId).toBeNull();
+    expect(db.select().from(task).where(eq(task.id, t2)).get()?.assigneeId).toBe(keep.ctx.userId);
   });
 });

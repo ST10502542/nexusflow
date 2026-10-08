@@ -59,7 +59,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/activit
   return (
     <>
       <PageHeader title="Activity" description="Everything that happened in your workspace, newest first." />
-      <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter activity">
+      <form key={JSON.stringify(sp)} method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter activity">
         <label className="space-y-1.5 text-sm font-medium">
           <span className="block">Type</span>
           <NativeSelect name="type" defaultValue={itemType ?? ""} className="block h-9 min-w-36">

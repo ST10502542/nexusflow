@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { gt, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { auth } from "@/server/auth";
 import type { Ctx } from "@/server/context";
@@ -77,13 +77,9 @@ export async function acceptInvite(input: z.input<typeof acceptInviteSchema>, no
     }
     const newUserId = userId;
     const ctx = { workspaceId: inv.workspaceId, userId: newUserId, userName: name };
-    tenant(ctx).db.transaction((tx) => {
-      const t = tenant(ctx, tx);
+    tenant(ctx).transaction((t) => {
       const m = t.insert(member, { userId: newUserId, role: inv.role });
-      tx.update(invite)
-        .set({ usedByUserId: newUserId })
-        .where(and(eq(invite.id, inv.id), eq(invite.workspaceId, inv.workspaceId)))
-        .run();
+      t.update(invite, inv.id, { usedByUserId: newUserId });
       logActivity(t, ctx, { action: "member.joined", itemType: "member", itemId: m.id, itemName: name, meta: { role: inv.role } });
     });
     return { userId: newUserId, workspaceId: inv.workspaceId };

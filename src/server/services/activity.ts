@@ -1,9 +1,7 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, getTableColumns, sql } from "drizzle-orm";
 import type { Ctx } from "@/server/context";
 import { activity } from "@/server/db/schema";
-import { tenant } from "@/server/db/tenant";
-
-type T = ReturnType<typeof tenant>;
+import { tenant, type Tenant as T } from "@/server/db/tenant";
 type ItemType = (typeof activity.$inferInsert)["itemType"];
 export const PAGE_SIZE = 25;
 
@@ -31,16 +29,13 @@ export function list(
 ) {
   const t = tenant(ctx);
   const page = Math.min(Math.max(1, Math.floor(f.page ?? 1)), 100_000) || 1; // huge/NaN page would overflow OFFSET
-  const rows = t.db
-    .select()
-    .from(activity)
-    .where(
-      t.where(
-        activity,
+  const rows = t
+    .select(
+      getTableColumns(activity),
+      activity,
         f.itemType ? eq(activity.itemType, f.itemType) : undefined,
         f.actorId ? eq(activity.actorId, f.actorId) : undefined,
         f.projectId ? eq(activity.projectId, f.projectId) : undefined,
-      ),
     )
     .orderBy(desc(activity.createdAt), sql`rowid desc`)
     .limit(PAGE_SIZE + 1)

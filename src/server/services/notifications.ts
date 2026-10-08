@@ -1,9 +1,7 @@
-import { count, desc, eq, isNull, sql } from "drizzle-orm";
+import { count, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import type { Ctx } from "@/server/context";
 import { notification } from "@/server/db/schema";
-import { tenant } from "@/server/db/tenant";
-
-type T = ReturnType<typeof tenant>;
+import { tenant, type Tenant as T } from "@/server/db/tenant";
 type Type = (typeof notification.$inferInsert)["type"];
 
 /** No-op for your own actions (AC-S11-1). Call inside the mutation's transaction. */
@@ -17,17 +15,13 @@ const mine = (ctx: Ctx) => eq(notification.recipientId, ctx.userId);
 /** Newest 20 for the caller only (workspace + recipient scoped). */
 export function list(ctx: Ctx) {
   const t = tenant(ctx);
-  const items = t.db
-    .select()
-    .from(notification)
-    .where(t.where(notification, mine(ctx)))
+  const items = t
+    .select(getTableColumns(notification), notification, mine(ctx))
     .orderBy(desc(notification.createdAt), sql`rowid desc`)
     .limit(20)
     .all();
-  const unreadCount = t.db
-    .select({ n: count() })
-    .from(notification)
-    .where(t.where(notification, mine(ctx), isNull(notification.readAt)))
+  const unreadCount = t
+    .select({ n: count() }, notification, mine(ctx), isNull(notification.readAt))
     .get()!.n;
   return {
     unreadCount,
@@ -48,9 +42,5 @@ export function markRead(ctx: Ctx, notificationId: string, now = new Date()) {
 
 export function markAllRead(ctx: Ctx, now = new Date()) {
   const t = tenant(ctx);
-  t.db
-    .update(notification)
-    .set({ readAt: now })
-    .where(t.where(notification, mine(ctx), isNull(notification.readAt)))
-    .run();
+  t.updateWhere(notification, { readAt: now }, mine(ctx), isNull(notification.readAt));
 }

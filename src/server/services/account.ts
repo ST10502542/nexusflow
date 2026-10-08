@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { auth } from "@/server/auth";
-import { deleteUser, findUserByEmail } from "@/server/db/identity";
-import { member, workspace } from "@/server/db/schema";
-import { tenant } from "@/server/db/tenant";
+import { createWorkspaceWithOwner, deleteUser, findUserByEmail } from "@/server/db/identity";
 import { isValidTimeZone } from "@/server/domain/dates";
 import { conflict, validation } from "@/server/errors";
 
@@ -43,19 +41,16 @@ export async function signupWithWorkspace(input: SignUpInput) {
   if (findUserByEmail(email)?.id !== userId) throw conflict("Email already in use");
 
   const workspaceId = crypto.randomUUID();
-  const t = tenant({ workspaceId });
   try {
-    t.db.transaction((tx) => {
-      tx.insert(workspace)
-        .values({
-          id: workspaceId,
-          name: company,
-          slug: `${slugify(company)}-${Math.random().toString(36).slice(2, 8).padEnd(6, "0")}`,
-          timezone: isValidTimeZone(timezone) ? timezone : "UTC",
-        })
-        .run();
-      tenant({ workspaceId }, tx).insert(member, { userId, role: "owner" });
-    });
+    createWorkspaceWithOwner(
+      {
+        id: workspaceId,
+        name: company,
+        slug: `${slugify(company)}-${Math.random().toString(36).slice(2, 8).padEnd(6, "0")}`,
+        timezone: isValidTimeZone(timezone) ? timezone : "UTC",
+      },
+      userId,
+    );
   } catch (e) {
     deleteUser(userId); // cascades to account and session
     throw e;

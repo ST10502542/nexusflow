@@ -1,0 +1,86 @@
+import { ActivityIcon, KanbanSquareIcon } from "lucide-react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageHeader } from "@/components/app/page-header";
+import { ProjectActions } from "@/components/projects/project-actions";
+import { HealthBadge, StatusBadge } from "@/components/projects/project-badges";
+import { buttonVariants } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { formatDate } from "@/lib/format";
+import { requirePageCtx } from "@/server/context";
+import { AppError } from "@/server/errors";
+import { can } from "@/server/rbac";
+import { listEmployees } from "@/server/services/members";
+import { getProject } from "@/server/services/projects";
+import { listTeams } from "@/server/services/teams";
+
+export const metadata = { title: "Project" };
+
+export default async function ProjectPage({ params }: PageProps<"/projects/[projectId]">) {
+  const ctx = await requirePageCtx();
+  const { projectId } = await params;
+  let p;
+  try {
+    p = getProject(ctx, projectId);
+  } catch (e) {
+    if (e instanceof AppError && e.code === "NOT_FOUND") notFound();
+    throw e;
+  }
+  const canWrite = can(ctx.role, "project.write");
+  const facts: [string, string][] = [
+    ["Team", p.team?.name ?? "—"],
+    ["Lead", p.lead?.name ?? "—"],
+    ["Customer", p.customer?.name ?? "—"],
+    ["Start", p.startDate ? formatDate(p.startDate) : "—"],
+    ["Due", p.dueDate ? formatDate(p.dueDate) : "—"],
+  ];
+  return (
+    <>
+      <PageHeader
+        title={p.name}
+        description={p.description ?? undefined}
+        actions={
+          <>
+            <Link href={`/projects/${p.id}/activity`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <ActivityIcon /> Activity
+            </Link>
+            {canWrite && (
+              <ProjectActions
+                project={p}
+                redirectTo="/projects"
+                teams={listTeams(ctx)}
+                people={listEmployees(ctx).map((e) => ({ id: e.userId, name: e.name }))}
+              />
+            )}
+          </>
+        }
+      />
+      <div className="surface space-y-4 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={p.status} />
+          <HealthBadge badge={p.badge} daysOverdue={p.daysOverdue} />
+        </div>
+        <dl className="grid grid-cols-2 gap-4 text-sm md:grid-cols-5">
+          {facts.map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="font-medium">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {p.taskCount > 0 && (
+          <div className="flex items-center gap-3">
+            <Progress value={p.pctDone} aria-label="Task progress" className="flex-1" />
+            <span className="text-sm text-muted-foreground tabular-nums">{p.pctDone}% done</span>
+          </div>
+        )}
+      </div>
+      <EmptyState
+        icon={KanbanSquareIcon}
+        title="Board coming soon"
+        description="The kanban board and tasks for this project arrive in the next release."
+      />
+    </>
+  );
+}

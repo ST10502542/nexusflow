@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { invite, member, team } from "@/server/db/schema";
+import { invite, member, project, team } from "@/server/db/schema";
+import { createProject, deleteProject, updateProject } from "@/server/services/projects";
 import { createInvite, revokeInvite } from "@/server/services/invites";
 import { changeRole, removeMember } from "@/server/services/members";
 import { createTeam, deleteTeam, renameTeam, setTeamMembers } from "@/server/services/teams";
@@ -88,5 +89,25 @@ describe("rbac through services: the yes cells", () => {
     setTeamMembers(admin.ctx, { teamId: id, userIds: [] });
     deleteTeam(admin.ctx, { teamId: id });
     expect(() => revokeInvite(admin.ctx, { inviteId: firstInvite(ws.ctx.workspaceId).id })).not.toThrow();
+  });
+});
+
+describe("rbac through services: project cells (AC-S3-5)", () => {
+  it("member cannot create, edit or delete projects; owner, admin and manager can", () => {
+    const ws = makeWorkspace();
+    const member_ = addMember(ws, "member");
+    const { id } = createProject(ws.ctx, { name: "P" });
+    expect(() => createProject(member_.ctx, { name: "X" })).toThrowError(forbiddenErr);
+    expect(() => updateProject(member_.ctx, { projectId: id, name: "Hacked" })).toThrowError(forbiddenErr);
+    expect(() => deleteProject(member_.ctx, { projectId: id })).toThrowError(forbiddenErr);
+    expect(db.select().from(project).where(eq(project.workspaceId, ws.ctx.workspaceId)).all()).toMatchObject([{ name: "P" }]);
+
+    for (const role of ["admin", "manager"] as const) {
+      const actor = addMember(ws, role);
+      const pid = createProject(actor.ctx, { name: role }).id;
+      updateProject(actor.ctx, { projectId: pid, name: `${role}2` });
+      deleteProject(actor.ctx, { projectId: pid });
+    }
+    expect(db.select().from(project).where(eq(project.workspaceId, ws.ctx.workspaceId)).all()).toHaveLength(1);
   });
 });

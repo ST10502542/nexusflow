@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { TENANT_TABLES, activity, invite, member, notification, team } from "@/server/db/schema";
+import { TENANT_TABLES, activity, customer, invite, member, notification, project, task, team } from "@/server/db/schema";
 import { tenant } from "@/server/db/tenant";
 import { list as listActivity, logActivity } from "@/server/services/activity";
 import { createInvite, listPending, revokeInvite } from "@/server/services/invites";
+import { createProject, deleteProject, getProject, listProjects, updateProject } from "@/server/services/projects";
 import { changeRole, listEmployees, removeMember } from "@/server/services/members";
 import { list as listNotifications, markRead, notify } from "@/server/services/notifications";
 import { createTeam, deleteTeam, listTeams, renameTeam, setTeamMembers } from "@/server/services/teams";
@@ -23,6 +24,9 @@ function seedTwo() {
   createInvite(b.ctx, { role: "member" });
   notify(tenant(b.ctx), b.ctx, { recipientId: bMember.ctx.userId, type: "task_assigned", text: "secret", href: "/x" });
   logActivity(tenant(b.ctx), b.ctx, { action: "project.created", itemType: "project", itemId: "p", itemName: "Globex Secret", projectId: "p" });
+  const bProject = createProject(b.ctx, { name: "Globex Project", teamId: bTeam, leadId: bMember.ctx.userId }).id;
+  const bTask = tenant(b.ctx).insert(task, { projectId: bProject, title: "secret", position: 0, createdById: b.ctx.userId }).id;
+  const bCustomer = tenant(b.ctx).insert(customer, { name: "Globex Client" }).id;
   const ofB = <T extends { workspaceId: unknown; id: string }>(rows: T[]) => one(rows).id;
   return {
     a,
@@ -33,6 +37,9 @@ function seedTwo() {
     bNotification: ofB(db.select().from(notification).where(eq(notification.workspaceId, b.ctx.workspaceId)).all()),
     bActivity: ofB(db.select().from(activity).where(eq(activity.workspaceId, b.ctx.workspaceId)).all()),
     bMemberRow: memberIdOf(bMember.ctx.userId),
+    bProject,
+    bTask,
+    bCustomer,
   };
 }
 
@@ -84,8 +91,36 @@ describe("cross-tenant isolation (Acme ctx against Globex ids)", () => {
     expect(() => tenant(a.ctx).get(activity, bActivity)).toThrowError(NF);
   });
 
+  it("project: get, update, delete give NOT_FOUND; list shows only own; refs to B rows are refused", () => {
+    const { a, b, bProject, bTeam, bCustomer, bMember } = seedTwo();
+    expect(() => getProject(a.ctx, bProject)).toThrowError(NF);
+    expect(() => updateProject(a.ctx, { projectId: bProject, name: "Hacked" })).toThrowError(NF);
+    expect(() => deleteProject(a.ctx, { projectId: bProject })).toThrowError(NF);
+    expect(listProjects(a.ctx)).toEqual([]);
+    expect(listProjects(a.ctx, { teamId: bTeam })).toEqual([]);
+    expect(listProjects(b.ctx)).toHaveLength(1);
+    const mine = createProject(a.ctx, { name: "Mine" }).id;
+    expect(() => updateProject(a.ctx, { projectId: mine, name: "Mine", teamId: bTeam })).toThrowError(NF);
+    expect(() => updateProject(a.ctx, { projectId: mine, name: "Mine", customerId: bCustomer })).toThrowError(NF);
+    expect(() => updateProject(a.ctx, { projectId: mine, name: "Mine", leadId: bMember.ctx.userId })).toThrowError(
+      expect.objectContaining({ code: "VALIDATION" }),
+    );
+    expect(db.select().from(project).where(eq(project.id, bProject)).get()?.name).toBe("Globex Project");
+    expect(listActivity(a.ctx, { projectId: bProject }).items).toEqual([]);
+  });
+
+  it("project reads never show another workspace's team or customer name, even if a bad ref slipped in", () => {
+    const { a, bTeam, bCustomer } = seedTwo();
+    const id = crypto.randomUUID();
+    // Simulates a ref that bypassed checkRefs (legacy row, future bug): the joins must still be workspace-pinned.
+    db.insert(project).values({ id, workspaceId: a.ctx.workspaceId, name: "Bad refs", teamId: bTeam, customerId: bCustomer, createdById: a.ctx.userId }).run();
+    const names = [getProject(a.ctx, id), ...listProjects(a.ctx)].flatMap((p) => [p.team?.name, p.customer?.name]);
+    expect(names).not.toContain("Globex Team");
+    expect(names).not.toContain("Globex Client");
+  });
+
   it("every tenant table with an id column refuses cross-tenant get/update/remove", () => {
-    const { a, bTeam, bInvite, bNotification, bActivity, bMemberRow } = seedTwo();
+    const { a, bTeam, bInvite, bNotification, bActivity, bMemberRow, bProject, bTask, bCustomer } = seedTwo();
     const t = tenant(a.ctx);
     const cases = [
       [team, bTeam],
@@ -93,6 +128,9 @@ describe("cross-tenant isolation (Acme ctx against Globex ids)", () => {
       [notification, bNotification],
       [activity, bActivity],
       [member, bMemberRow],
+      [project, bProject],
+      [task, bTask],
+      [customer, bCustomer],
     ] as const;
     for (const [table, id] of cases) {
       expect(() => t.get(table, id)).toThrowError(NF);

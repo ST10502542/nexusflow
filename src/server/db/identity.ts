@@ -2,15 +2,16 @@
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "./index";
 import { invite, member, session, user, workspace } from "./schema";
-import type { DbLike } from "./tenant";
+import { unscopedDb, type Tenant } from "./tenant";
 
 export const findUserByEmail = (email: string) =>
   db.select().from(user).where(eq(user.email, email.toLowerCase())).get();
 
 export const deleteUser = (userId: string) => db.delete(user).where(eq(user.id, userId)).run();
 
-export const deleteSessions = (userId: string, tx?: DbLike) =>
-  (tx ?? db).delete(session).where(eq(session.userId, userId)).run();
+/** Pass the caller's tenant to run inside its transaction. */
+export const deleteSessions = (userId: string, t?: Tenant) =>
+  (t ? unscopedDb(t) : db).delete(session).where(eq(session.userId, userId)).run();
 
 export const findMembership = (userId: string) =>
   db
@@ -53,3 +54,10 @@ export const claimInvite = (tokenHash: string, now: Date) =>
 
 export const unclaimInvite = (inviteId: string) =>
   db.update(invite).set({ usedAt: null, usedByUserId: null }).where(eq(invite.id, inviteId)).run();
+
+/** Signup: the workspace does not exist yet, so no tenant() is possible. One transaction: workspace + owner member. */
+export const createWorkspaceWithOwner = (w: { id: string; name: string; slug: string; timezone: string }, userId: string) =>
+  db.transaction((tx) => {
+    tx.insert(workspace).values(w).run();
+    tx.insert(member).values({ workspaceId: w.id, userId, role: "owner" }).run();
+  });
