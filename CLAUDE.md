@@ -2,22 +2,33 @@
 <!-- Software Factory rulebook. Keep 100-300 lines. Every time an agent makes a surprising mistake, add the rule that would have prevented it. -->
 
 ## Product
-[one sentence: what this is and who it's for]
+NexusFlow: a multi-tenant business operations app (projects, kanban, light CRM, team RBAC, dashboard, rule-based AI Operations Assistant) for small and mid-size companies; portfolio MVP, zero spend, one-command local run.
 
 ## Stack
-[filled by the factory from .pipeline/stack.md]
+Next.js 16 (App Router, server actions, Turbopack) + React 19 + TypeScript
+SQLite file (data/nexusflow.db) via better-sqlite3 + Drizzle ORM (drizzle-kit for migrations)  [fallback if native install fails: @libsql/client; see Lessons]
+Better Auth (email+password core only, drizzle adapter, nextCookies); workspaces/roles/invites are our own tables
+Tailwind 4 + shadcn/ui (copied into src/components/ui) + lucide-react + next-themes + sonner
+Recharts 3 (via shadcn chart), @dnd-kit/core 6 + @dnd-kit/sortable 10, Zod 4
+Vitest 5 (unit), Playwright 1.64 (e2e), tsx (scripts)
+AI assistant: deterministic parser + tenant-scoped queries; optional local Ollama via fetch (ASSISTANT_LLM=auto|off). No paid APIs.
 
 ## Commands
-dev: [ ]
-build: [ ]
-typecheck: [ ]
-lint: [ ]
-test: [ ]
-migrate: [ ]
+dev: npm run dev
+build: npm run build
+typecheck: npm run typecheck
+lint: npm run lint
+test: npm test        (e2e: npm run test:e2e)
+migrate: npm run db:migrate   (schema change: npm run db:generate first)
+seed: npm run db:seed         (one-command setup: npm run setup && npm run dev)
 
 ## Architecture rules
 - Business logic lives in services. API routes stay thin.
-- Backend dirs: [ ]   Frontend dirs: [ ]   Tests: [ ]
+- Backend dirs: src/server/**, src/app/api/**, scripts/**, drizzle/**   Frontend dirs: src/app/** (not api), src/components/**, src/hooks/**   Tests: tests/unit/** (vitest), tests/e2e/** (playwright)
+- Tenant data is accessed ONLY through tenant(ctx) in src/server/db/tenant.ts; raw `@/server/db` imports are allowed only in src/server/db/**, auth.ts, context.ts, seed/**, scripts/** (enforced by tests/unit/tenant-guard.test.ts).
+- Services take ctx first and enforce RBAC via src/server/rbac.ts; actions are thin defineAction wrappers (src/server/action.ts).
+- Date-only fields are YYYY-MM-DD strings; "today" = todayIn(workspace.timezone). Overdue/at-risk logic lives only in src/server/domain/risk.ts.
+- better-sqlite3 transactions are synchronous: never pass an async callback to db.transaction.
 - Reuse existing helpers before writing new ones.
 - Every query that touches user data is scoped by user/tenant id.
 - Store timestamps in UTC; convert at the edge.
