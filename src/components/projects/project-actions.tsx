@@ -97,7 +97,7 @@ function ProjectFormDialog({
   );
 }
 
-function Select({
+export function Select({
   id,
   label,
   value,

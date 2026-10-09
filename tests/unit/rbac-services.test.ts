@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { invite, member, project, team } from "@/server/db/schema";
+import { invite, member, project, task, team } from "@/server/db/schema";
 import { createProject, deleteProject, updateProject } from "@/server/services/projects";
+import { createTask, deleteTask, moveTask, updateTask } from "@/server/services/tasks";
 import { createInvite, revokeInvite } from "@/server/services/invites";
 import { changeRole, removeMember } from "@/server/services/members";
 import { createTeam, deleteTeam, renameTeam, setTeamMembers } from "@/server/services/teams";
@@ -109,5 +110,25 @@ describe("rbac through services: project cells (AC-S3-5)", () => {
       deleteProject(actor.ctx, { projectId: pid });
     }
     expect(db.select().from(project).where(eq(project.workspaceId, ws.ctx.workspaceId)).all()).toHaveLength(1);
+  });
+});
+
+describe("rbac through services: task cells (AC-S4-6)", () => {
+  it("every role may create, edit and move; delete is creator or manager+ only", () => {
+    const ws = makeWorkspace();
+    const { id: pid } = createProject(ws.ctx, { name: "P" });
+    const creator = addMember(ws, "member");
+    const { id } = createTask(creator.ctx, { projectId: pid, title: "T" });
+    for (const role of ["admin", "manager", "member"] as const) {
+      const actor = addMember(ws, role);
+      const { version } = updateTask(actor.ctx, { taskId: id, version: db.select().from(task).where(eq(task.id, id)).get()!.version, title: role });
+      moveTask(actor.ctx, { taskId: id, toStatus: "in_progress", toIndex: 0 });
+      expect(version).toBeGreaterThan(1);
+    }
+    const other = addMember(ws, "member");
+    expect(() => deleteTask(other.ctx, { taskId: id })).toThrowError(forbiddenErr);
+    expect(db.select().from(task).where(eq(task.id, id)).all()).toHaveLength(1);
+    deleteTask(addMember(ws, "admin").ctx, { taskId: id });
+    expect(db.select().from(task).where(eq(task.workspaceId, ws.ctx.workspaceId)).all()).toHaveLength(0);
   });
 });

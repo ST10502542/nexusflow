@@ -1,4 +1,4 @@
-import { eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, ne } from "drizzle-orm";
 import type { Ctx } from "@/server/context";
 import { deleteSessions } from "@/server/db/identity";
 import { invite, member, project, task, team, teamMember, user } from "@/server/db/schema";
@@ -26,13 +26,22 @@ export function listEmployees(ctx: Ctx) {
     .all();
   const memberships = t
     .select({ userId: teamMember.userId, id: team.id, name: team.name }, teamMember)
-    .innerJoin(team, eq(team.id, teamMember.teamId))
+    .innerJoin(team, and(eq(team.id, teamMember.teamId), eq(team.workspaceId, teamMember.workspaceId)))
     .all();
+  const teamsOf = new Map<string, { id: string; name: string }[]>();
+  for (const m of memberships) teamsOf.set(m.userId, [...(teamsOf.get(m.userId) ?? []), { id: m.id, name: m.name }]);
+  const open = new Map(
+    t
+      .select({ userId: task.assigneeId, n: count() }, task, ne(task.status, "done"))
+      .groupBy(task.assigneeId)
+      .all()
+      .map((r) => [r.userId, r.n]),
+  );
   return rows
     .map((r) => ({
       ...r,
-      teams: memberships.filter((m) => m.userId === r.userId).map(({ id, name }) => ({ id, name })),
-      openTaskCount: 0, // SLICE-4: count open tasks assigned to r.userId once the task table exists
+      teams: teamsOf.get(r.userId) ?? [],
+      openTaskCount: open.get(r.userId) ?? 0,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

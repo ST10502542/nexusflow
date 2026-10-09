@@ -1,8 +1,9 @@
-import { ActivityIcon, KanbanSquareIcon } from "lucide-react";
+import { ActivityIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
+import { KanbanBoard } from "@/components/board/kanban-board";
+import { NewTaskButton } from "@/components/board/new-task-dialog";
 import { ProjectActions } from "@/components/projects/project-actions";
 import { HealthBadge, StatusBadge } from "@/components/projects/project-badges";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { requirePageCtx } from "@/server/context";
 import { AppError } from "@/server/errors";
 import { can } from "@/server/rbac";
 import { listEmployees } from "@/server/services/members";
-import { getProject } from "@/server/services/projects";
+import { getBoard } from "@/server/services/tasks";
 import { listTeams } from "@/server/services/teams";
 
 export const metadata = { title: "Project" };
@@ -20,13 +21,14 @@ export const metadata = { title: "Project" };
 export default async function ProjectPage({ params }: PageProps<"/projects/[projectId]">) {
   const ctx = await requirePageCtx();
   const { projectId } = await params;
-  let p;
+  let board;
   try {
-    p = getProject(ctx, projectId);
+    board = getBoard(ctx, projectId);
   } catch (e) {
     if (e instanceof AppError && e.code === "NOT_FOUND") notFound();
     throw e;
   }
+  const p = board.project;
   const canWrite = can(ctx.role, "project.write");
   const facts: [string, string][] = [
     ["Team", p.team?.name ?? "—"],
@@ -45,6 +47,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[proj
             <Link href={`/projects/${p.id}/activity`} className={buttonVariants({ variant: "outline", size: "sm" })}>
               <ActivityIcon /> Activity
             </Link>
+            <NewTaskButton projectId={p.id} members={board.members} />
             {canWrite && (
               <ProjectActions
                 project={p}
@@ -76,11 +79,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[proj
           </div>
         )}
       </div>
-      <EmptyState
-        icon={KanbanSquareIcon}
-        title="Board coming soon"
-        description="The kanban board and tasks for this project arrive in the next release."
-      />
+      <KanbanBoard columns={board.columns} />
     </>
   );
 }

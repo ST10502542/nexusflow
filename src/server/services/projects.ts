@@ -148,17 +148,11 @@ const tasksOf = (t: Tenant, projectId?: string) =>
 export function listProjects(ctx: Ctx, f: { status?: (typeof PROJECT_STATUSES)[number]; teamId?: string } = {}, now = new Date()) {
   const t = tenant(ctx);
   const today = todayIn(ctx.timezone, now);
-  const tasks = tasksOf(t);
+  const byProject = Map.groupBy(tasksOf(t), (x) => x.projectId);
   return base(t, f.status ? eq(project.status, f.status) : undefined, f.teamId ? eq(project.teamId, f.teamId) : undefined)
     .orderBy(project.name)
     .all()
-    .map((r) =>
-      view(
-        r,
-        tasks.filter((x) => x.projectId === r.id),
-        today,
-      ),
-    );
+    .map((r) => view(r, byProject.get(r.id) ?? [], today));
 }
 
 export function getProject(ctx: Ctx, id: string, now = new Date()) {

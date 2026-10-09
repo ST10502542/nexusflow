@@ -31,7 +31,7 @@ const NAV: { label: string; href: string; icon: LucideIcon; ready: boolean; ai?:
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboardIcon, ready: true },
   { label: "AI Assistant", href: "/assistant", icon: SparklesIcon, ready: false, ai: true },
   { label: "Projects", href: "/projects", icon: FolderKanbanIcon, ready: true },
-  { label: "My Tasks", href: "/my-tasks", icon: ListChecksIcon, ready: false },
+  { label: "My Tasks", href: "/my-tasks", icon: ListChecksIcon, ready: true },
   { label: "Customers", href: "/customers", icon: ContactIcon, ready: false },
   { label: "Team", href: "/team", icon: UsersIcon, ready: true },
   { label: "Activity", href: "/activity", icon: ActivityIcon, ready: true },

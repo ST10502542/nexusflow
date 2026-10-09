@@ -6,6 +6,7 @@ import { tenant } from "@/server/db/tenant";
 import { list as listActivity, logActivity } from "@/server/services/activity";
 import { createInvite, listPending, revokeInvite } from "@/server/services/invites";
 import { createProject, deleteProject, getProject, listProjects, updateProject } from "@/server/services/projects";
+import { createTask, deleteTask, getBoard, getTask, moveTask, myTasks, updateTask } from "@/server/services/tasks";
 import { changeRole, listEmployees, removeMember } from "@/server/services/members";
 import { list as listNotifications, markRead, notify } from "@/server/services/notifications";
 import { createTeam, deleteTeam, listTeams, renameTeam, setTeamMembers } from "@/server/services/teams";
@@ -117,6 +118,22 @@ describe("cross-tenant isolation (Acme ctx against Globex ids)", () => {
     const names = [getProject(a.ctx, id), ...listProjects(a.ctx)].flatMap((p) => [p.team?.name, p.customer?.name]);
     expect(names).not.toContain("Globex Team");
     expect(names).not.toContain("Globex Client");
+  });
+
+  it("task: get, board, update, move, delete give NOT_FOUND; myTasks is own; no tasks in foreign projects", () => {
+    const { a, bProject, bTask, bMember } = seedTwo();
+    expect(() => getTask(a.ctx, bTask)).toThrowError(NF);
+    expect(() => getBoard(a.ctx, bProject)).toThrowError(NF);
+    expect(() => updateTask(a.ctx, { taskId: bTask, version: 1, title: "Hacked" })).toThrowError(NF);
+    expect(() => moveTask(a.ctx, { taskId: bTask, toStatus: "done", toIndex: 0 })).toThrowError(NF);
+    expect(() => deleteTask(a.ctx, { taskId: bTask })).toThrowError(NF);
+    expect(() => createTask(a.ctx, { projectId: bProject, title: "x" })).toThrowError(NF);
+    const mine = createProject(a.ctx, { name: "Mine" }).id;
+    expect(() => createTask(a.ctx, { projectId: mine, title: "x", assigneeId: bMember.ctx.userId })).toThrowError(
+      expect.objectContaining({ code: "VALIDATION" }),
+    );
+    expect(myTasks(a.ctx)).toEqual([]);
+    expect(db.select().from(task).where(eq(task.id, bTask)).get()).toMatchObject({ title: "secret", status: "todo", version: 1 });
   });
 
   it("every tenant table with an id column refuses cross-tenant get/update/remove", () => {
