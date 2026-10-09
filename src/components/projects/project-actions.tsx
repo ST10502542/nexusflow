@@ -28,12 +28,13 @@ export type ProjectFormValues = {
   status: keyof typeof STATUS_LABEL;
 };
 type Option = SelectOption;
-type Lists = { teams: Option[]; people: Option[] };
+type Lists = { teams: Option[]; people: Option[]; customers: Option[] };
 
 function ProjectFormDialog({
   project,
   teams,
   people,
+  customers,
   open,
   onClose,
 }: Lists & { project?: ProjectFormValues; open: boolean; onClose: () => void }) {
@@ -48,8 +49,7 @@ function ProjectFormDialog({
     const input = Object.fromEntries(new FormData(e.currentTarget).entries()) as { name: string };
     start(async () => {
       let r: ActionResult<{ id: string } | object>;
-      // Edit is a full replace server-side, so customerId (no picker until the CRM slice) is carried through.
-      if (project) r = await updateProject({ ...input, projectId: project.id, customerId: project.customerId ?? "" });
+      if (project) r = await updateProject({ ...input, projectId: project.id });
       else r = await createProject(input);
       if (!r.ok) return setError({ message: r.error.message, fe: r.error.fieldErrors ?? {} });
       toast.success(project ? "Project updated" : "Project created");
@@ -74,6 +74,7 @@ function ProjectFormDialog({
             <Textarea id="description" name="description" defaultValue={project?.description ?? ""} maxLength={5000} rows={3} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
+            <Select id="customerId" label="Customer" value={project?.customerId} options={customers} none="No customer" error={fe.customerId?.[0]} />
             <Select id="teamId" label="Team" value={project?.teamId} options={teams} none="No team" error={fe.teamId?.[0]} />
             <Select id="leadId" label="Lead" value={project?.leadId} options={people} none="No lead" error={fe.leadId?.[0]} />
             <FormField id="startDate" label="Start date" type="date" defaultValue={project?.startDate ?? ""} error={fe.startDate?.[0]} />

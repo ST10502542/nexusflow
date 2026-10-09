@@ -12,6 +12,7 @@ import { formatDate } from "@/lib/format";
 import { requirePageCtx } from "@/server/context";
 import { AppError } from "@/server/errors";
 import { can } from "@/server/rbac";
+import { listCustomerOptions } from "@/server/services/customers";
 import { listEmployees } from "@/server/services/members";
 import { getBoard } from "@/server/services/tasks";
 import { listTeams } from "@/server/services/teams";
@@ -53,6 +54,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[proj
                 project={p}
                 redirectTo="/projects"
                 teams={listTeams(ctx)}
+                customers={listCustomerOptions(ctx)}
                 people={listEmployees(ctx).map((e) => ({ id: e.userId, name: e.name }))}
               />
             )}

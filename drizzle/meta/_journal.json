@@ -29,6 +29,13 @@
       "when": 1791504100563,
       "tag": "0003_cynical_blink",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1791504943497,
+      "tag": "0004_lively_barracuda",
+      "breakpoints": true
     }
   ]
 }

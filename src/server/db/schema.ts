@@ -128,7 +128,6 @@ const updatedAt = () =>
     .$defaultFn(() => new Date());
 const dateCol = (name: string) => text(name); // date-only YYYY-MM-DD
 
-// CRUD for customers arrives in SLICE-6; the table ships now as the project.customerId FK target.
 export const customer = sqliteTable(
   "customer",
   {
@@ -143,6 +142,25 @@ export const customer = sqliteTable(
     updatedAt: updatedAt(),
   },
   (t) => [index("customer_workspace_idx").on(t.workspaceId)],
+);
+
+export const DEAL_STAGES = ["lead", "qualified", "proposal", "won", "lost"] as const;
+export const deal = sqliteTable(
+  "deal",
+  {
+    id: id(),
+    workspaceId: wsId(),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customer.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    valueCents: integer("value_cents").notNull(), // integer cents, 0..100_000_000_000 (validated in the service)
+    stage: text("stage", { enum: DEAL_STAGES }).notNull().default("lead"),
+    closeDate: dateCol("close_date"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("deal_workspace_stage_idx").on(t.workspaceId, t.stage), index("deal_customer_idx").on(t.customerId)],
 );
 
 export const PROJECT_STATUSES = ["planning", "active", "on_hold", "completed"] as const;
@@ -236,4 +254,4 @@ export const attachment = sqliteTable(
 );
 
 /** Every table carrying workspaceId. Later slices append theirs. */
-export const TENANT_TABLES = [member, invite, team, teamMember, notification, activity, customer, project, task, comment, attachment] as const;
+export const TENANT_TABLES = [member, invite, team, teamMember, notification, activity, customer, deal, project, task, comment, attachment] as const;

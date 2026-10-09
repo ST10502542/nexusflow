@@ -273,13 +273,14 @@ test.describe.serial("SLICE-5 comments and attachments", () => {
     await mgr.goto(taskUrl);
     await mgr.getByRole("button", { name: `Delete brief ${run}.txt` }).click();
     await mgr.getByRole("alertdialog").getByRole("button", { name: "Delete file" }).click();
+    await expect(mgr.getByRole("alertdialog")).toBeHidden(); // action finished before asserting
     await expect(fileItem(mgr, `brief ${run}.txt`)).toHaveCount(0);
-    const gone = await mgr.request.get(`/api/attachments/${attachmentId}`);
-    expect(gone.status()).toBe(404);
+    await expect.poll(async () => (await mgr.request.get(`/api/attachments/${attachmentId}`)).status()).toBe(404);
 
     await mem.goto(taskUrl); // uploader deletes own
     await mem.getByRole("button", { name: `Delete exact ${run}.pdf` }).click();
     await mem.getByRole("alertdialog").getByRole("button", { name: "Delete file" }).click();
+    await expect(mem.getByRole("alertdialog")).toBeHidden();
     await expect(fileItem(mem, `exact ${run}.pdf`)).toHaveCount(0);
     await expect(mem.getByRole("heading", { name: "Attachments (1)" })).toBeVisible();
   });

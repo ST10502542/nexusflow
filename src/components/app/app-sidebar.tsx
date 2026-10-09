@@ -32,7 +32,7 @@ const NAV: { label: string; href: string; icon: LucideIcon; ready: boolean; ai?:
   { label: "AI Assistant", href: "/assistant", icon: SparklesIcon, ready: false, ai: true },
   { label: "Projects", href: "/projects", icon: FolderKanbanIcon, ready: true },
   { label: "My Tasks", href: "/my-tasks", icon: ListChecksIcon, ready: true },
-  { label: "Customers", href: "/customers", icon: ContactIcon, ready: false },
+  { label: "Customers", href: "/customers", icon: ContactIcon, ready: true },
   { label: "Team", href: "/team", icon: UsersIcon, ready: true },
   { label: "Activity", href: "/activity", icon: ActivityIcon, ready: true },
 ];

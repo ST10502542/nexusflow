@@ -12,6 +12,7 @@ import { formatDate } from "@/lib/format";
 import { requirePageCtx } from "@/server/context";
 import { PROJECT_STATUSES } from "@/server/db/schema";
 import { can } from "@/server/rbac";
+import { listCustomerOptions } from "@/server/services/customers";
 import { listEmployees } from "@/server/services/members";
 import { listProjects } from "@/server/services/projects";
 import { listTeams } from "@/server/services/teams";
@@ -30,7 +31,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
   const filtered = !!(status || teamId);
   const canWrite = can(ctx.role, "project.write");
   const people = listEmployees(ctx).map((e) => ({ id: e.userId, name: e.name }));
-  const newButton = canWrite ? <NewProjectButton teams={teams} people={people} /> : undefined;
+  const newButton = canWrite ? <NewProjectButton teams={teams} people={people} customers={listCustomerOptions(ctx)} /> : undefined;
 
   return (
     <>

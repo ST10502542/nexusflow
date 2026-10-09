@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { TENANT_TABLES, activity, attachment, comment, customer, invite, member, notification, project, task, team } from "@/server/db/schema";
+import { TENANT_TABLES, activity, attachment, comment, customer, deal, invite, member, notification, project, task, team } from "@/server/db/schema";
 import { tenant } from "@/server/db/tenant";
 import { list as listActivity, logActivity } from "@/server/services/activity";
 import { addAttachment, deleteAttachment, getAttachment } from "@/server/services/attachments";
@@ -30,6 +30,7 @@ function seedTwo() {
   const bProject = createProject(b.ctx, { name: "Globex Project", teamId: bTeam, leadId: bMember.ctx.userId }).id;
   const bTask = tenant(b.ctx).insert(task, { projectId: bProject, title: "secret", position: 0, createdById: b.ctx.userId }).id;
   const bCustomer = tenant(b.ctx).insert(customer, { name: "Globex Client" }).id;
+  const bDeal = tenant(b.ctx).insert(deal, { customerId: bCustomer, title: "Globex Deal", valueCents: 500, stage: "won", closeDate: "2026-01-01" }).id;
   const bComment = addComment(b.ctx, { taskId: bTask, body: "secret comment" }).id;
   const bAttachment = tenant(b.ctx).insert(attachment, {
     taskId: bTask, uploaderId: b.ctx.userId, originalName: "s.pdf", storedName: `${crypto.randomUUID()}.pdf`, mimeType: "application/pdf", sizeBytes: 1,
@@ -47,6 +48,7 @@ function seedTwo() {
     bProject,
     bTask,
     bCustomer,
+    bDeal,
     bComment,
     bAttachment,
   };
@@ -157,7 +159,7 @@ describe("cross-tenant isolation (Acme ctx against Globex ids)", () => {
   });
 
   it("every tenant table with an id column refuses cross-tenant get/update/remove", () => {
-    const { a, bTeam, bInvite, bNotification, bActivity, bMemberRow, bProject, bTask, bCustomer, bComment, bAttachment } = seedTwo();
+    const { a, bTeam, bInvite, bNotification, bActivity, bMemberRow, bProject, bTask, bCustomer, bDeal, bComment, bAttachment } = seedTwo();
     const t = tenant(a.ctx);
     const cases = [
       [team, bTeam],
@@ -168,6 +170,7 @@ describe("cross-tenant isolation (Acme ctx against Globex ids)", () => {
       [project, bProject],
       [task, bTask],
       [customer, bCustomer],
+      [deal, bDeal],
       [comment, bComment],
       [attachment, bAttachment],
     ] as const;

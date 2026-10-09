@@ -12,7 +12,7 @@ import { removeStored } from "@/server/storage";
 import { logActivity } from "./activity";
 
 // Blank selects arrive as "" (FormData) or null (JSON): both mean "not set".
-const blankable = <S extends z.ZodType>(s: S) =>
+export const blankable = <S extends z.ZodType>(s: S) =>
   z
     .union([z.literal(""), z.null(), s])
     .optional()
