@@ -29,7 +29,7 @@ import {
 // `ready: false` items are placeholders until their slice ships; flip the flag then.
 const NAV: { label: string; href: string; icon: LucideIcon; ready: boolean; ai?: boolean }[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboardIcon, ready: true },
-  { label: "AI Assistant", href: "/assistant", icon: SparklesIcon, ready: false, ai: true },
+  { label: "AI Assistant", href: "/assistant", icon: SparklesIcon, ready: true, ai: true },
   { label: "Projects", href: "/projects", icon: FolderKanbanIcon, ready: true },
   { label: "My Tasks", href: "/my-tasks", icon: ListChecksIcon, ready: true },
   { label: "Customers", href: "/customers", icon: ContactIcon, ready: true },

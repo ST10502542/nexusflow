@@ -1,3 +1,4 @@
+import { AskAiButton } from "@/components/app/ask-ai-button";
 import { NotificationBell } from "@/components/app/notification-bell";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { UserMenu } from "@/components/app/user-menu";
@@ -21,6 +22,7 @@ export function AppHeader({
         {workspaceName}
       </span>
       <div className="ml-auto flex items-center gap-1">
+        <AskAiButton />
         <NotificationBell />
         <ThemeToggle />
         <UserMenu name={userName} role={role} />
