@@ -20,6 +20,15 @@ describe("dates", () => {
     expect(dateIn(NY, Date.parse("2026-06-16T03:59:00Z"))).toBe("2026-06-15");
   });
 
+  it("dateIn is cheap per row (cached formatter), alternating zones stay correct", () => {
+    const start = performance.now();
+    for (let i = 0; i < 50_000; i++) dateIn(NY, i * 1e6); // uncached formatters took ~3.5s here
+    expect(performance.now() - start).toBeLessThan(1500);
+    expect(dateIn(NY, Date.parse("2026-06-16T03:59:00Z"))).toBe("2026-06-15");
+    expect(dateIn("UTC", Date.parse("2026-06-16T03:59:00Z"))).toBe("2026-06-16");
+    expect(() => todayIn("Mars/Olympus")).toThrow();
+  });
+
   it("weekBounds runs Monday to Sunday", () => {
     expect(weekBounds("2026-06-17")).toEqual({ start: "2026-06-15", end: "2026-06-21" }); // Wed
     expect(weekBounds("2026-06-15").start).toBe("2026-06-15"); // Mon

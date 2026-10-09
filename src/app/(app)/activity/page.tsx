@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { NativeSelect } from "@/components/forms/native-select";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { describeActivity } from "@/lib/activity-text";
 import { formatDateTime } from "@/lib/format";
 import { requirePageCtx } from "@/server/context";
 import { ACTIVITY_ITEM_TYPES } from "@/server/db/schema";
@@ -15,26 +16,6 @@ export const metadata = { title: "Activity" };
 type ItemType = (typeof ACTIVITY_ITEM_TYPES)[number];
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-
-/** Human sentence for a log row; unknown actions fall back to the raw verb so future slices still render. */
-function describe(action: string, meta: string | null): [verb: string, tail: string] {
-  let m: { from?: string; to?: string; role?: string } = {};
-  try {
-    m = meta ? JSON.parse(meta) : {};
-  } catch {
-    // malformed meta: fall back to the bare verb
-  }
-  switch (action) {
-    case "member.joined":
-      return [`joined`, m.role ? ` as ${m.role}` : ""];
-    case "member.removed":
-      return ["removed", ""];
-    case "member.role_changed":
-      return ["changed the role of", m.from && m.to ? `, from ${m.from} to ${m.to}` : ""];
-    default:
-      return [action.replace(/[._]/g, " "), ""];
-  }
-}
 
 export default async function ActivityPage({ searchParams }: PageProps<"/activity">) {
   const ctx = await requirePageCtx();
@@ -105,7 +86,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/activit
       ) : (
         <ol className="surface divide-y">
           {items.map((a) => {
-            const [verb, tail] = describe(a.action, a.meta);
+            const [verb, tail] = describeActivity(a.action, a.meta);
             return (
             <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
               <p className="min-w-0">

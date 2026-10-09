@@ -7,14 +7,17 @@ export function isValidTimeZone(tz: string) {
   }
 }
 
+// Constructing a formatter costs ~70µs; dashboard aggregates call dateIn per row, so cache one per timezone.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
 /** Today's calendar date (YYYY-MM-DD) in the given IANA timezone. */
 export function todayIn(tz: string, now: Date = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  let f = formatters.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
+    formatters.set(tz, f); // only valid IANA zones reach here (constructor throws otherwise), so the map is bounded
+  }
+  return f.format(now);
 }
 
 export const dateIn = (tz: string, ms: number) => todayIn(tz, new Date(ms));

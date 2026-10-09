@@ -8,6 +8,11 @@ export function formatMoney(cents: number) {
   }).format(cents / 100);
 }
 
+/** Axis-friendly money from cents: $0, $25k, $1.2M. */
+export function compactMoney(cents: number) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(cents / 100);
+}
+
 /** Date-only strings have no timezone; `tz` is accepted for call-site symmetry. */
 export function formatDate(date: string, tz?: string) {
   void tz;

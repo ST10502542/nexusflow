@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { buttonVariants } from "@/components/ui/button";
+import { describeActivity } from "@/lib/activity-text";
 import { formatDateTime } from "@/lib/format";
 import { requirePageCtx } from "@/server/context";
 import { AppError } from "@/server/errors";
@@ -11,23 +12,6 @@ import { list } from "@/server/services/activity";
 import { getProject } from "@/server/services/projects";
 
 export const metadata = { title: "Project activity" };
-
-const VERBS: Record<string, string> = {
-  "project.created": "created",
-  "project.updated": "updated",
-  "project.status_changed": "changed the status of",
-  "project.deleted": "deleted",
-};
-
-function tail(action: string, meta: string | null) {
-  try {
-    const m = meta ? JSON.parse(meta) : {};
-    if (action === "project.status_changed" && m.from && m.to) return `, from ${m.from} to ${m.to}`.replaceAll("_", " ");
-  } catch {
-    // malformed meta: no tail
-  }
-  return "";
-}
 
 export default async function ProjectActivityPage({
   params,
@@ -63,19 +47,21 @@ export default async function ProjectActivityPage({
         <EmptyState icon={ActivityIcon} title="No activity yet" description="Changes to this project will show up here." />
       ) : (
         <ol className="surface divide-y">
-          {items.map((a) => (
+          {items.map((a) => {
+            const [verb, tail] = describeActivity(a.action, a.meta);
+            return (
             <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
               <p className="min-w-0">
-                <span className="font-medium">{a.actorName}</span>{" "}
-                {VERBS[a.action] ?? a.action.replace(/[._]/g, " ")}{" "}
+                <span className="font-medium">{a.actorName}</span> {verb}{" "}
                 <span className="font-medium break-words">{a.itemName}</span>
-                {tail(a.action, a.meta)}
+                {tail}
               </p>
               <time className="shrink-0 text-xs text-muted-foreground" dateTime={a.createdAt.toISOString()}>
                 {formatDateTime(a.createdAt.getTime(), ctx.timezone)}
               </time>
             </li>
-          ))}
+            );
+          })}
         </ol>
       )}
       {(page > 1 || hasNext) && (
