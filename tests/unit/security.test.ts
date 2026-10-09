@@ -40,15 +40,22 @@ describe("/api/auth route", () => {
     expect(db.select({ n: count() }).from(user).get()!.n).toBe(before);
   });
 
-  it("still serves other auth endpoints", async () => {
-    const res = await POST(
-      new Request("http://localhost:3000/api/auth/sign-in/email", {
+  const post = (path: string, body: object) =>
+    POST(
+      new Request(`http://localhost:3000/api/auth/${path}`, {
         method: "POST",
         headers: { "content-type": "application/json", origin: "http://localhost:3000" },
-        body: JSON.stringify({ email: "nobody@example.com", password: "password123" }),
+        body: JSON.stringify(body),
       }),
     );
-    expect(res.status).toBe(401);
+
+  it("refuses raw sign-in (would bypass the signIn action's failure limiter) and raw change-password (demo takeover)", async () => {
+    expect((await post("sign-in/email", { email: "nobody@example.com", password: "password123" })).status).toBe(404);
+    expect((await post("change-password", { currentPassword: "demo1234", newPassword: "hijacked-1" })).status).toBe(404);
+  });
+
+  it("still serves other auth endpoints", async () => {
+    expect((await post("sign-out", {})).status).toBe(200);
   });
 });
 

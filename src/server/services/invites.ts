@@ -9,6 +9,7 @@ import { tenant } from "@/server/db/tenant";
 import { conflict, forbidden, validation } from "@/server/errors";
 import { assertCan, canInviteRole } from "@/server/rbac";
 import { logActivity } from "./activity";
+import { isDemoDomain } from "@/server/seed/data";
 
 const DAY = 86_400_000;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -18,7 +19,7 @@ const HAS_ACCOUNT = "This email already has an account";
 export const acceptInviteSchema = z.object({
   token: z.string().min(1).max(200),
   name: z.string().trim().min(1, "Name is required").max(100),
-  email: z.email("Enter a valid email address"),
+  email: z.email("Enter a valid email address").refine((e) => !isDemoDomain(e), "This email domain is reserved for the demo"),
   password: z.string().min(8, "Password must be at least 8 characters").max(128, "Password must be at most 128 characters"),
 });
 

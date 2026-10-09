@@ -3,10 +3,11 @@ import { auth } from "@/server/auth";
 import { createWorkspaceWithOwner, deleteUser, findUserByEmail } from "@/server/db/identity";
 import { isValidTimeZone } from "@/server/domain/dates";
 import { conflict, validation } from "@/server/errors";
+import { isDemoDomain } from "@/server/seed/data";
 
 export const signUpSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
-  email: z.email("Enter a valid email address"),
+  email: z.email("Enter a valid email address").refine((e) => !isDemoDomain(e), "This email domain is reserved for the demo"),
   password: z.string().min(8, "Password must be at least 8 characters").max(128, "Password must be at most 128 characters"),
   company: z.string().trim().min(1, "Company name is required").max(100),
   timezone: z.string().max(64).default("UTC"),

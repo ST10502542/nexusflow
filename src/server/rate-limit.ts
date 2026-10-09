@@ -15,3 +15,9 @@ export function rateLimit(key: string, max: number, windowMs: number, now = Date
     throw new AppError("RATE_LIMITED", "Too many attempts. Please wait a few minutes and try again.");
   }
 }
+
+/** Refunds one `rateLimit` reservation (a successful sign-in must not count). Reserve BEFORE awaiting, release after, so parallel bursts are bounded. */
+export function release(key: string) {
+  const entry = hits.get(key);
+  if (entry && entry.count > 0) entry.count--;
+}

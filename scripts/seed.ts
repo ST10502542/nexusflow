@@ -1,5 +1,12 @@
 import { db, runMigrations } from "@/server/db";
+import { DEMO_DOMAIN } from "@/server/seed/data";
+import { seedDemo } from "@/server/seed/demo";
 
-// Stub until SLICE-7 adds the demo workspace.
 runMigrations(db);
-console.log("no demo yet");
+seedDemo({ name: "Acme Digital", slug: "acme-digital", emailDomain: DEMO_DOMAIN }).then(
+  () => console.log("Demo workspace 'Acme Digital' seeded. Sign in with owner@acme.test / demo1234 (or use Explore the demo)."),
+  (e) => {
+    console.error("Seeding failed:", e);
+    process.exit(1);
+  },
+);
