@@ -22,7 +22,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "better-auth": "^1.7.7",
-    "better-sqlite3": "^13.0.3",
+    "better-sqlite3": "^12.11.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",
     "drizzle-orm": "^0.45.4",
@@ -53,11 +53,11 @@
     "vitest": "^5.0.3"
   },
   "allowScripts": {
-    "better-sqlite3@13.0.3": true,
     "unrs-resolver@1.12.2": true,
     "esbuild@0.28.2": true,
     "esbuild@0.25.12": true,
     "esbuild@0.18.20": true,
-    "sharp@0.35.5": true
+    "sharp@0.35.5": true,
+    "better-sqlite3@12.11.1": true
   }
 }

@@ -29,7 +29,7 @@ npm run dev      # Start dev server
 
 Open **http://localhost:3000** and click "Explore the demo" to see a fully seeded workspace.
 
-> **Note on npm 11:** native build approvals for better-sqlite3, sharp and esbuild are pre-approved in `package.json` (`allowScripts`). If your npm still blocks them, run `npm install-scripts approve better-sqlite3`.
+> **Note on npm 11:** better-sqlite3 v12 ships prebuilt binaries, so no C++ compiler or Python is needed. Install-script approvals for better-sqlite3, sharp and esbuild are pre-approved in `package.json` (`allowScripts`). If your npm still blocks them, run `npm install-scripts approve better-sqlite3`.
 
 ### Demo Credentials
 

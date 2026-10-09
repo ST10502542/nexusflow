@@ -6,7 +6,7 @@ NexusFlow: a multi-tenant business operations app (projects, kanban, light CRM, 
 
 ## Stack
 Next.js 16 (App Router, server actions, Turbopack) + React 19 + TypeScript
-SQLite file (data/nexusflow.db) via better-sqlite3 + Drizzle ORM (drizzle-kit for migrations)  [fallback if native install fails: @libsql/client; see Lessons]
+SQLite file (data/nexusflow.db) via better-sqlite3 v12 (prebuilt binaries, no compiler; do not upgrade to 13.x, it needs node-gyp) + Drizzle ORM (drizzle-kit for migrations)  [fallback if native install fails: @libsql/client; see Lessons]
 Better Auth (email+password core only, drizzle adapter, nextCookies); workspaces/roles/invites are our own tables
 Tailwind 4 + shadcn/ui (copied into src/components/ui) + lucide-react + next-themes + sonner
 Recharts 3 (via shadcn chart), @dnd-kit/core 6 + @dnd-kit/sortable 10, Zod 4
@@ -43,7 +43,7 @@ seed: npm run db:seed         (one-command setup: npm run setup && npm run dev)
 
 ## Lessons learned (append-only)
 <!-- - YYYY-MM-DD: <rule> (why: <what went wrong>) -->
-- 2026-10-09: better-sqlite3 loads on Windows/Node 24, so it is the chosen driver (no libsql fallback); transactions are synchronous.
+- 2026-10-09: better-sqlite3 is the chosen driver (no libsql fallback); pin to v12 (^12.11.1) because it installs a prebuilt binary via prebuild-install, whereas 13.x runs node-gyp rebuild and needs a C++ toolchain + Python on fresh clones; transactions are synchronous.
 - 2026-10-09: Better Auth signUpEmail returns a synthetic user (no error) for a duplicate email; always confirm the user row exists before inserting dependent rows.
 - 2026-10-09: `.env*` is gitignored; `!.env.example` must stay after it. Pre-tenant lookups (user by email, membership) live in src/server/db/identity.ts, not services.
 - 2026-10-09: tenant(ctx) exposes no raw db. Services use t.select(fields, table, ...conds) (workspace filter pre-applied; chain joins/orderBy), t.insertMany/updateWhere/deleteWhere, and t.transaction((t) => ...) (sync). `unscopedDb` is for src/server/db/** only (guard test fails otherwise); pre-tenant writes go in db/identity.ts.
