@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Ctx } from "@/server/context";
 import { attachment, task, user } from "@/server/db/schema";
 import { tenant, type Tenant } from "@/server/db/tenant";
-import { forbidden, validation } from "@/server/errors";
+import { forbidden, notFound, validation } from "@/server/errors";
 import { can } from "@/server/rbac";
 import { allowedMime, extensionOf, MAX_BYTES, newStoredName, removeStored, safeDisplayName, UPLOAD_ERROR, writeStored } from "@/server/storage";
 import { logActivity } from "./activity";
@@ -12,9 +12,14 @@ export const deleteAttachmentSchema = z.object({ attachmentId: z.string() });
 
 type UploadFile = { name: string; type: string; size: number; arrayBuffer(): Promise<ArrayBuffer> };
 
+const isForeignKey = (e: unknown) => (e as { code?: string })?.code === "SQLITE_CONSTRAINT_FOREIGNKEY";
+
+/** NOT_FOUND for unknown / foreign tasks. The upload route calls this before reading the body; addAttachment re-checks. */
+export const assertTaskInWorkspace = (ctx: Ctx, taskId: string) => void tenant(ctx).get(task, taskId);
+
 /** Validates, writes under a generated name, then inserts (file is unlinked if the insert fails). */
 export async function addAttachment(ctx: Ctx, taskId: string, file: UploadFile) {
-  const tk = tenant(ctx).get(task, taskId); // NOT_FOUND for unknown / foreign tasks, before any bytes are read
+  const tk = tenant(ctx).get(task, taskId); // before any bytes are read
   const mime = allowedMime(file.name, file.type);
   if (!mime || file.size > MAX_BYTES) throw validation({ file: [UPLOAD_ERROR] }, UPLOAD_ERROR);
   const bytes = Buffer.from(await file.arrayBuffer());
@@ -30,7 +35,7 @@ export async function addAttachment(ctx: Ctx, taskId: string, file: UploadFile) 
     });
   } catch (e) {
     removeStored([storedName]);
-    throw e;
+    throw isForeignKey(e) ? notFound() : e; // the task was deleted between the check and the insert
   }
 }
 

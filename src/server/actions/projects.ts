@@ -17,10 +17,7 @@ export const createProject = defineAction(projects.projectSchema, (ctx, input) =
 });
 
 export const updateProject = defineAction(
-  projects.projectFields.extend({ projectId: z.string() }).refine((p) => !p.startDate || !p.dueDate || p.dueDate >= p.startDate, {
-    message: "Due date can't be before the start date",
-    path: ["dueDate"],
-  }),
+  projects.projectFields.extend({ projectId: z.string() }), // the due >= start check lives in the service
   (ctx, input) => {
     projects.updateProject(ctx, input);
     refresh();

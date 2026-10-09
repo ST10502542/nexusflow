@@ -25,7 +25,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
   const sum = (k: "wonCents" | "pipelineCents") => customers.reduce((n, c) => n + c[k], 0);
   const kpis = [
     { label: q ? "Matching customers" : "Customers", value: String(customers.length), tone: "" },
-    { label: "Won revenue", value: formatMoney(sum("wonCents")), tone: "text-emerald-600 dark:text-emerald-400" },
+    { label: "Won revenue", value: formatMoney(sum("wonCents")), tone: "text-success" },
     { label: "Open pipeline", value: formatMoney(sum("pipelineCents")), tone: "text-violet-600 dark:text-violet-400" },
   ];
 

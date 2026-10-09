@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { defineAction } from "@/server/action";
 import { auth } from "@/server/auth";
+import { clientIp } from "@/server/client-ip";
 import { deleteSessions, findMembership } from "@/server/db/identity";
 import { AppError } from "@/server/errors";
 import { rateLimit, release } from "@/server/rate-limit";
@@ -15,7 +16,7 @@ import { acceptInvite as acceptInviteService, acceptInviteSchema } from "@/serve
 export const signUp = defineAction(
   signUpSchema,
   async (input) => {
-    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+    const ip = clientIp(await headers());
     rateLimit(`signup:${ip}`, 20, 15 * 60_000);
     await signupWithWorkspace(input);
     await auth.api.signInEmail({
@@ -32,8 +33,8 @@ export const signIn = defineAction(
   async (input) => {
     // Reserve a slot synchronously BEFORE the (yielding) password check so a parallel burst cannot overshoot, and refund it on success:
     // only failures stay counted. Per (ip, email) at 10 so a stranger cannot easily lock someone out, plus a per-email cap at 50
-    // because x-forwarded-for is client-controlled (no trusted proxy). The seeded demo accounts (public password) are exempt.
-    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+    // because the client address is untrusted unless TRUST_PROXY is set. The seeded demo accounts (public password) are exempt.
+    const ip = clientIp(await headers());
     const email = input.email.trim().toLowerCase();
     const keys = isDemoEmail(email) ? [] : [[`signin:${ip}:${email}`, 10], [`signin:${email}`, 50]] as const;
     for (const [key, max] of keys) rateLimit(key, max, 15 * 60_000);
@@ -58,7 +59,7 @@ export const signIn = defineAction(
 export const signInDemo = defineAction(
   z.object({}),
   async () => {
-    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+    const ip = clientIp(await headers());
     rateLimit(`demo:${ip}`, 60, 15 * 60_000);
     try {
       await auth.api.signInEmail({ body: { email: DEMO_OWNER, password: DEMO_PASSWORD }, headers: await headers() });
@@ -82,8 +83,11 @@ export const signOut = defineAction(
 export const acceptInvite = defineAction(
   acceptInviteSchema,
   async (input) => {
-    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+    const ip = clientIp(await headers());
     rateLimit(`invite:${ip}`, 20, 15 * 60_000);
+    if (await auth.api.getSession({ headers: await headers() })) {
+      throw new AppError("CONFLICT", "You're already signed in. Sign out first to accept an invite.");
+    }
     await acceptInviteService(input);
     await auth.api.signInEmail({
       body: { email: input.email, password: input.password },

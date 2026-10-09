@@ -24,9 +24,14 @@ export default async function ActivityPage({ searchParams }: PageProps<"/activit
   const itemType = ACTIVITY_ITEM_TYPES.find((t) => t === typeParam) as ItemType | undefined;
   const people = listEmployees(ctx);
   const actorParam = first(sp.actor);
-  const actorId = people.find((p) => p.userId === actorParam)?.userId;
+  const actorId = actorParam && actorParam.length <= 64 ? actorParam : undefined;
   const page = Math.max(1, Math.floor(Number(first(sp.page))) || 1);
   const { items, hasNext } = list(ctx, { itemType, actorId, page });
+  // shortcut: removed members only appear in the filter once they show on the current page; add a distinct-actors query if that matters.
+  const known = new Set(people.map((p) => p.userId));
+  const former = new Map<string, string>();
+  for (const a of items) if (!known.has(a.actorId)) former.set(a.actorId, a.actorName);
+  if (actorId && !known.has(actorId) && !former.has(actorId)) former.set(actorId, "Former member");
 
   const href = (p: number) => {
     const q = new URLSearchParams();
@@ -59,6 +64,11 @@ export default async function ActivityPage({ searchParams }: PageProps<"/activit
             {people.map((p) => (
               <option key={p.userId} value={p.userId}>
                 {p.name}
+              </option>
+            ))}
+            {[...former].map(([id, name]) => (
+              <option key={id} value={id}>
+                {name} (removed)
               </option>
             ))}
           </NativeSelect>

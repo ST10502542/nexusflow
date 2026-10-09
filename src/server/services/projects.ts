@@ -1,5 +1,5 @@
 // Service pattern: ctx first, tenant(ctx), assertCan, a synchronous transaction plus logActivity.
-import { and, eq, getTableColumns } from "drizzle-orm";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Ctx } from "@/server/context";
 import { attachment, customer, project, PROJECT_STATUSES, task, team, user } from "@/server/db/schema";
@@ -159,7 +159,7 @@ export function listProjects(ctx: Ctx, f: { status?: (typeof PROJECT_STATUSES)[n
   const today = todayIn(ctx.timezone, now);
   const byProject = Map.groupBy(tasksOf(t), (x) => x.projectId);
   return base(t, f.status ? eq(project.status, f.status) : undefined, f.teamId ? eq(project.teamId, f.teamId) : undefined)
-    .orderBy(project.name)
+    .orderBy(sql`lower(${project.name})`, project.name)
     .all()
     .map((r) => view(r, byProject.get(r.id) ?? [], today));
 }

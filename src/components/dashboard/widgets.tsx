@@ -38,6 +38,8 @@ export function Widget({
   );
 }
 
+const AT_RISK_SHOWN = 5;
+
 const MiniEmpty = ({ children }: { children: ReactNode }) => (
   <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{children}</p>
 );
@@ -56,8 +58,8 @@ function DeltaChip({ pct }: { pct: number | null }) {
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
         up
-          ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300"
-          : "bg-rose-100 text-rose-900 dark:bg-rose-500/15 dark:text-rose-300",
+          ? "bg-success/15 text-success"
+          : "bg-destructive/10 text-destructive",
       )}
     >
       <Icon className="size-3" aria-hidden />
@@ -330,7 +332,7 @@ export function ProjectsWidget({ d, className }: { d: Dashboard; className?: str
               <p className="text-sm text-muted-foreground">No projects at risk. Nice.</p>
             ) : (
               <ul className="divide-y text-sm">
-                {p.atRisk.map((r) => (
+                {p.atRisk.slice(0, AT_RISK_SHOWN).map((r) => (
                   <li key={r.id}>
                     <Link
                       href={`/projects/${r.id}`}
@@ -354,6 +356,11 @@ export function ProjectsWidget({ d, className }: { d: Dashboard; className?: str
                   </li>
                 ))}
               </ul>
+            )}
+            {p.atRisk.length > AT_RISK_SHOWN && (
+              <Link href="/projects" className={cn(viewAll, "mt-2 inline-block")}>
+                View all projects ({p.atRisk.length} at risk)
+              </Link>
             )}
           </div>
         </>

@@ -3,15 +3,12 @@ import { auth } from "@/server/auth";
 
 const handler = toNextJsHandler(auth);
 
-export const GET = handler.GET;
+// Allowlist: the app only needs the session lookup and sign-out over HTTP. Sign-up/sign-in go through the server actions (workspace +
+// owner, rate limits); everything else (change-password, update-user, delete-user, ...) is unused, and the shared demo owner must
+// not be editable by visitors.
+const ALLOWED = new Set(["/api/auth/get-session", "/api/auth/sign-out"]);
+const allowed = (req: Request) => ALLOWED.has(new URL(req.url).pathname.replace(/\/+$/, ""));
+const notFound = () => new Response(null, { status: 404 });
 
-// Sign-up/sign-in must go through the server actions (workspace + owner, and the actions' rate limits; the raw sign-in
-// endpoint would bypass the failure limiter). No UI changes passwords, and the raw endpoint would let a demo visitor lock
-// everyone out of the shared demo owner.
-const BLOCKED = ["/api/auth/sign-up", "/api/auth/sign-in", "/api/auth/change-password"];
-
-export async function POST(req: Request) {
-  const path = new URL(req.url).pathname;
-  if (BLOCKED.some((b) => path.startsWith(b))) return new Response(null, { status: 404 });
-  return handler.POST(req);
-}
+export const GET = (req: Request) => (allowed(req) ? handler.GET(req) : notFound());
+export const POST = (req: Request) => (allowed(req) ? handler.POST(req) : notFound());

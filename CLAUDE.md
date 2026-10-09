@@ -47,6 +47,19 @@ seed: npm run db:seed         (one-command setup: npm run setup && npm run dev)
 - 2026-10-09: Better Auth signUpEmail returns a synthetic user (no error) for a duplicate email; always confirm the user row exists before inserting dependent rows.
 - 2026-10-09: `.env*` is gitignored; `!.env.example` must stay after it. Pre-tenant lookups (user by email, membership) live in src/server/db/identity.ts, not services.
 - 2026-10-09: tenant(ctx) exposes no raw db. Services use t.select(fields, table, ...conds) (workspace filter pre-applied; chain joins/orderBy), t.insertMany/updateWhere/deleteWhere, and t.transaction((t) => ...) (sync). `unscopedDb` is for src/server/db/** only (guard test fails otherwise); pre-tenant writes go in db/identity.ts.
+- 2026-10-09: Any join from t.select to another tenant table must also filter that table by workspaceId (the helper only scopes the base table).
+- 2026-10-09: Vitest files share one SQLite DB per file; filter every table assertion by workspaceId. (why: counts leaked across tests)
+- 2026-10-09: Deleting rows that own upload files: collect stored names inside the transaction, unlink via storage.removeStored after commit.
+- 2026-10-09: Overdue/at-risk/revenue rules come only from src/server/domain/{risk,metrics}.ts; dashboard, project badges and assistant all reuse them. Never re-derive.
+- 2026-10-09: Rate limits: reserve the attempt BEFORE awaiting the password check and refund on success (why: check-then-await let parallel bursts bypass the cap). Client IP only via src/server/client-ip.ts (TRUST_PROXY).
+- 2026-10-09: Regexes on user input (assistant parser) must not nest optional/repeated groups; add a timing test with a 500-char adversarial input. (why: a cleanup regex was exponential)
+- 2026-10-09: shadcn here is base-nova on @base-ui: use `render={<Link/>}`, not asChild. Don't import non-component exports from a "use client" file into a server component; put constants in a plain module.
+- 2026-10-09: Server-computed RBAC decisions go to client components as props; pass only the fields a client form needs, never whole rows.
+- 2026-10-09: GET filter forms with defaultValue must be keyed on searchParams, and multiple dialogs need distinct keys. (why: stale filter after Clear; dialog never closed)
+- 2026-10-09: E2E: while an alertdialog is open the page is aria-hidden; wait for the dialog to close (and poll the server) before asserting a delete. Success toasts fire only after the server confirms.
+- 2026-10-09: npm 11 blocks install scripts; approvals live in package.json `allowScripts` (`npm install-scripts approve <pkg>`). typecheck runs `next typegen` first.
+- 2026-10-09: Agents: write multi-line source with the Write/Edit tools, not bash heredocs (apostrophes/backticks broke heredocs repeatedly; no python on this machine).
+- 2026-10-09: Docs agents must cite only paths that exist (verify against a real file listing); an unverified architecture doc invented ~20 files.
 
 ## Deeper docs
 - docs/architecture.md

@@ -25,7 +25,7 @@ import { createInvite, revokeInvite } from "@/server/actions/team";
 type InviteRow = { id: string; role: string; createdAt: string; expiresAt: string };
 type InviteRole = "admin" | "manager" | "member";
 
-export function InvitesPanel({ invites, roles }: { invites: InviteRow[]; roles: InviteRole[] }) {
+export function InvitesPanel({ invites, roles, readOnly = false }: { invites: InviteRow[]; roles: InviteRole[]; readOnly?: boolean }) {
   const { pending, run } = useRunAction();
   const [open, setOpen] = useState(false);
   const [role, setRole] = useState<InviteRole>("member");
@@ -50,7 +50,7 @@ export function InvitesPanel({ invites, roles }: { invites: InviteRow[]; roles: 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button onClick={() => setOpen(true)}>
+        <Button disabled={readOnly} onClick={() => setOpen(true)}>
           <MailPlusIcon /> Invite person
         </Button>
       </div>
@@ -88,6 +88,7 @@ export function InvitesPanel({ invites, roles }: { invites: InviteRow[]; roles: 
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Revoke ${i.role} invite`}
+                      disabled={readOnly}
                       onClick={() => setRevoking(i)}
                     >
                       <XIcon />

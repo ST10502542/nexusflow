@@ -42,7 +42,9 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[cu
           canWrite && (
             <>
               <NewDealButton customerId={c.id} />
-              <CustomerActions customer={c} />
+              <CustomerActions
+                customer={{ id: c.id, name: c.name, contactName: c.contactName, contactEmail: c.contactEmail, phone: c.phone, notes: c.notes }}
+              />
             </>
           )
         }
@@ -59,7 +61,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[cu
           ))}
           <div>
             <dt className="text-sm text-muted-foreground">Won revenue</dt>
-            <dd className="text-lg font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">{formatMoney(c.wonCents)}</dd>
+            <dd className="text-lg font-semibold text-success tabular-nums">{formatMoney(c.wonCents)}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">Open pipeline</dt>
@@ -105,7 +107,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[cu
                     <TableCell className="whitespace-nowrap">{d.closeDate ? formatDate(d.closeDate) : "—"}</TableCell>
                     {canWrite && (
                       <TableCell>
-                        <DealRowActions customerId={c.id} deal={d} />
+                        <DealRowActions customerId={c.id} deal={{ id: d.id, title: d.title, valueCents: d.valueCents, stage: d.stage, closeDate: d.closeDate }} />
                       </TableCell>
                     )}
                   </TableRow>

@@ -19,6 +19,7 @@ export const findMembership = (userId: string) =>
       role: member.role,
       workspaceId: workspace.id,
       workspaceName: workspace.name,
+      workspaceSlug: workspace.slug,
       timezone: workspace.timezone,
     })
     .from(member)

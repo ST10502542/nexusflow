@@ -33,7 +33,7 @@ export async function ask(ctx: Ctx, question: string, now: Date = new Date()): P
   }
 
   const r = execute(parsed.intent, data);
-  const base = { label, interpretation: r.interpretation };
+  const base = { label, interpretation: r.interpretation, filters: r.filters };
   if (!r.items?.length && !r.table) return { ...base, kind: "empty", message: r.empty };
   const summary = r.risks?.length ? summarize(r.risks) : undefined;
   const answer: AssistantAnswer = { ...base, kind: "result", items: r.items, table: r.table, message: r.message, summary };

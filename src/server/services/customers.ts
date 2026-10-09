@@ -63,10 +63,13 @@ export function listCustomerOptions(ctx: Ctx) {
 export function listCustomers(ctx: Ctx, f: { q?: string } = {}) {
   const t = tenant(ctx);
   const q = f.q?.trim().toLowerCase();
+  // SQLite lower() is ASCII-only, so the search folds case in JS (Unicode-aware).
+  // shortcut: filters after loading every customer row, fine at SMB scale; add a name_lower column + index if lists grow large.
   const rows = t
-    .select({ id: customer.id, name: customer.name, contactName: customer.contactName }, customer, q ? sql`instr(lower(${customer.name}), ${q}) > 0` : undefined)
+    .select({ id: customer.id, name: customer.name, contactName: customer.contactName }, customer)
     .orderBy(sql`lower(${customer.name})`)
-    .all();
+    .all()
+    .filter((c) => !q || c.name.toLowerCase().includes(q));
   const deals = Map.groupBy(t.select({ customerId: deal.customerId, valueCents: deal.valueCents, stage: deal.stage, closeDate: deal.closeDate }, deal).all(), (d) => d.customerId);
   const projects = Map.groupBy(t.select({ customerId: project.customerId }, project).all(), (p) => p.customerId);
   return rows.map((c) => ({

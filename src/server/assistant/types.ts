@@ -2,6 +2,7 @@ export type AssistantAnswer = {
   label: "Rule-based" | "Local AI";
   kind: "result" | "empty" | "unsupported" | "refused" | "not_found" | "ambiguous";
   interpretation?: string; // "Filter: projects, team = Development, overdue"
+  filters?: string[]; // the same chips as structured data (a name may contain a comma, so do not split interpretation)
   message?: string; // empty/unsupported/refused/not_found/ambiguous text (also a "showing N of M" note on a truncated result)
   items?: { id: string; title: string; href: string; meta: string }[];
   table?: { columns: string[]; rows: string[][] }; // workload, revenue, top customers

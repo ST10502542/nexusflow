@@ -95,6 +95,15 @@ describe("parser CPU bound", () => {
     for (const q of ["tasks for " + "q".repeat(490), "projects " + "z".repeat(480) + " team", "due ".repeat(125), "tasks due in " + "9".repeat(480)]) parse(q, catalog);
     expect(performance.now() - start).toBeLessThan(250);
   });
+
+  it("the write-request regex has no catastrophic backtracking (repeated polite prefixes)", () => {
+    const catalog = { teams: [], people: [], projects: [], customers: [], selfId: "0" };
+    const start = performance.now();
+    for (const lead of ["can you please ", "please ", "could you ", "i want you to ", "let's "]) parse(lead.repeat(40).slice(0, 499) + "x", catalog);
+    expect(performance.now() - start).toBeLessThan(250);
+    expect(parse("can you please delete the tasks", catalog)).toEqual({ kind: "refused" }); // still refused
+    expect(parse("could you please please remove it", catalog)).toEqual({ kind: "refused" });
+  });
 });
 
 describe("read-only guarantee (structural)", () => {

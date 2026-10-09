@@ -1,6 +1,6 @@
 import { count } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { POST } from "@/app/api/auth/[...all]/route";
+import { GET, POST } from "@/app/api/auth/[...all]/route";
 import { db } from "@/server/db";
 import { user } from "@/server/db/schema";
 import { rateLimit } from "@/server/rate-limit";
@@ -54,8 +54,16 @@ describe("/api/auth route", () => {
     expect((await post("change-password", { currentPassword: "demo1234", newPassword: "hijacked-1" })).status).toBe(404);
   });
 
-  it("still serves other auth endpoints", async () => {
+  it("serves only the allowlisted endpoints (sign-out, get-session)", async () => {
     expect((await post("sign-out", {})).status).toBe(200);
+    expect((await GET(new Request("http://localhost:3000/api/auth/get-session"))).status).toBe(200);
+  });
+
+  it("404s everything else, including update-user, delete-user and unknown paths", async () => {
+    for (const p of ["update-user", "delete-user", "change-email", "forget-password", "reset-password", "nope"]) {
+      expect((await post(p, { name: "x".repeat(10_000) })).status).toBe(404);
+    }
+    expect((await GET(new Request("http://localhost:3000/api/auth/list-sessions"))).status).toBe(404);
   });
 });
 

@@ -38,8 +38,9 @@ export const createDeal = defineAction(deals.dealSchema, (ctx, input) => {
 });
 
 export const updateDeal = defineAction(deals.dealSchema.extend({ dealId: z.string() }), (ctx, input) => {
-  deals.updateDeal(ctx, input);
+  const { previousCustomerId } = deals.updateDeal(ctx, input);
   refresh(input.customerId);
+  if (previousCustomerId !== input.customerId) refresh(previousCustomerId); // the deal left that customer's page
   return {};
 });
 

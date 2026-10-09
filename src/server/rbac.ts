@@ -1,4 +1,5 @@
-import { forbidden } from "./errors";
+import { AppError, forbidden } from "./errors";
+import { DEMO_SLUG } from "./seed/constants";
 
 export const ROLES = ["owner", "admin", "manager", "member"] as const;
 export type Role = (typeof ROLES)[number];
@@ -52,4 +53,9 @@ export function canRemove(actor: Role, target: Role) {
 
 export function assertCan(ctx: { role: Role }, perm: Permission) {
   if (!can(ctx.role, perm)) throw forbidden();
+}
+
+/** The shared demo workspace has a public owner login; member/role/invite changes there are disabled so visitors cannot wreck it. */
+export function assertNotDemo(ctx: { workspaceSlug?: string }) {
+  if (ctx.workspaceSlug === DEMO_SLUG) throw new AppError("FORBIDDEN", "Disabled in the demo workspace");
 }

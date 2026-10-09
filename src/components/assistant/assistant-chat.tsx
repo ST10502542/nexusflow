@@ -153,7 +153,7 @@ export function AssistantChat() {
 }
 
 function AnswerCard({ answer: a, pending, onAsk }: { answer: AssistantAnswer; pending: boolean; onAsk: (q: string) => void }) {
-  const filters = a.interpretation?.replace(/^Filter:\s*/, "").split(/,\s*/).filter(Boolean) ?? [];
+  const filters = a.filters ?? [];
   const clarify = (a.kind === "ambiguous" || a.kind === "not_found") && !!a.retry?.length;
   return (
     <section aria-label="Assistant answer" className="surface flex flex-col gap-4 p-4 sm:p-5">
@@ -162,11 +162,16 @@ function AnswerCard({ answer: a, pending, onAsk }: { answer: AssistantAnswer; pe
           <SparklesIcon data-icon="inline-start" />
           {a.label}
         </Badge>
-        {filters.map((f) => (
-          <Badge key={f} variant="outline" className="font-normal">
-            {f}
-          </Badge>
-        ))}
+        {filters.length > 0 && (
+          <>
+            <span className="text-xs text-muted-foreground">Interpreted as:</span>
+            {filters.map((f, i) => (
+              <Badge key={`${i}-${f}`} variant="outline" className="font-normal">
+                {f}
+              </Badge>
+            ))}
+          </>
+        )}
       </div>
 
       {a.message && <p className={`text-sm break-words ${a.kind === "refused" ? "text-destructive" : ""}`}>{a.message}</p>}

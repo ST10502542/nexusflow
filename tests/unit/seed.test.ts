@@ -14,6 +14,7 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { createWorkspaceWithOwner, findUserByEmail } from "@/server/db/identity";
 import { activity, attachment, comment, customer, deal, member, notification, project, session, task, team, user, workspace } from "@/server/db/schema";
+import { env } from "@/server/env";
 import { todayIn } from "@/server/domain/dates";
 import { revenueSummary } from "@/server/domain/metrics";
 import { projectHealth } from "@/server/domain/risk";
@@ -200,7 +201,23 @@ describe("sign-in rate limiting", () => {
 });
 
 describe("security (SLICE-7 hardening)", () => {
-  it("rotating x-forwarded-for does not give unlimited guesses: per-email cap at 50 failures", async () => {
+  it("with TRUST_PROXY off (default) a spoofed x-forwarded-for is ignored: the 10-failure cap holds", async () => {
+    await auth.api.signUpEmail({ body: { name: "Spoof", email: "spoof@example.com", password: "password123" } });
+    createWorkspaceWithOwner({ id: crypto.randomUUID(), name: "Spoof", slug: "spoof-ws", timezone: "UTC" }, findUserByEmail("spoof@example.com")!.id);
+    try {
+      for (let i = 0; i < 10; i++) {
+        req.xff = `10.1.${i}.1`;
+        expect(await signIn({ email: "spoof@example.com", password: "wrong-password" })).toMatchObject({ error: { code: "UNAUTHENTICATED" } });
+      }
+      req.xff = "10.1.99.1";
+      expect(await signIn({ email: "spoof@example.com", password: "wrong-password" })).toMatchObject({ error: { code: "RATE_LIMITED" } });
+    } finally {
+      req.xff = "";
+    }
+  }, 60_000);
+
+  it("rotating x-forwarded-for does not give unlimited guesses even with TRUST_PROXY on: per-email cap at 50 failures", async () => {
+    env.TRUST_PROXY = true;
     await auth.api.signUpEmail({ body: { name: "Xff Test", email: "xff@example.com", password: "password123" } });
     createWorkspaceWithOwner({ id: crypto.randomUUID(), name: "Xff", slug: "xff-ws", timezone: "UTC" }, findUserByEmail("xff@example.com")!.id);
     try {
@@ -212,6 +229,7 @@ describe("security (SLICE-7 hardening)", () => {
       expect(await signIn({ email: "xff@example.com", password: "password123" })).toMatchObject({ ok: false, error: { code: "RATE_LIMITED" } });
     } finally {
       req.xff = "";
+      env.TRUST_PROXY = false;
     }
   }, 120_000);
 

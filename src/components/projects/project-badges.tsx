@@ -23,7 +23,7 @@ export function HealthBadge({ badge, daysOverdue }: { badge: "overdue" | "at_ris
   }
   if (badge === "at_risk") {
     return (
-      <Badge className="bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
+      <Badge className="bg-warning/15 text-warning">
         <AlertTriangleIcon /> At risk
       </Badge>
     );

@@ -7,7 +7,7 @@ import { claimInvite, deleteUser, findInviteByHash, findUserByEmail, unclaimInvi
 import { invite, member } from "@/server/db/schema";
 import { tenant } from "@/server/db/tenant";
 import { conflict, forbidden, validation } from "@/server/errors";
-import { assertCan, canInviteRole } from "@/server/rbac";
+import { assertCan, assertNotDemo, canInviteRole } from "@/server/rbac";
 import { logActivity } from "./activity";
 import { isDemoDomain } from "@/server/seed/data";
 
@@ -25,6 +25,7 @@ export const acceptInviteSchema = z.object({
 
 /** The raw token is returned once (inside the url); only its sha256 is stored. */
 export function createInvite(ctx: Ctx, input: { role: "admin" | "manager" | "member" }, now = new Date()) {
+  assertNotDemo(ctx);
   assertCan(ctx, "invite.manage");
   if (!canInviteRole(ctx.role, input.role)) throw forbidden();
   const token = randomBytes(32).toString("base64url");
@@ -34,6 +35,7 @@ export function createInvite(ctx: Ctx, input: { role: "admin" | "manager" | "mem
 }
 
 export function revokeInvite(ctx: Ctx, input: { inviteId: string }, now = new Date()) {
+  assertNotDemo(ctx);
   assertCan(ctx, "invite.manage");
   tenant(ctx).update(invite, input.inviteId, { revokedAt: now }, isNull(invite.usedAt), isNull(invite.revokedAt));
 }

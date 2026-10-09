@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { signIn, signInDemo } from "@/server/actions/auth";
-import { DEMO_PASSWORD, PEOPLE } from "@/server/seed/data";
+import { DEMO_LOGINS, DEMO_PASSWORD } from "@/lib/demo-logins";
 import type { ActionResult } from "@/server/action";
 
 type State = { result: ActionResult<unknown> | null; email: string };
@@ -16,9 +16,6 @@ type State = { result: ActionResult<unknown> | null; email: string };
 async function submit(_prev: State, formData: FormData): Promise<State> {
   return { result: await signIn(null, formData), email: String(formData.get("email") ?? "") };
 }
-
-// One login per role (owner, admin, manager, member): public test values from the seed.
-const DEMO_LOGINS = PEOPLE.filter((p, i, all) => all.findIndex((q) => q.role === p.role) === i);
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(submit, { result: null, email: "" });

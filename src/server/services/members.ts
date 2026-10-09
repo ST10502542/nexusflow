@@ -4,7 +4,7 @@ import { deleteSessions } from "@/server/db/identity";
 import { invite, member, project, task, team, teamMember, user } from "@/server/db/schema";
 import { tenant, type Tenant } from "@/server/db/tenant";
 import { forbidden } from "@/server/errors";
-import { can, canChangeRole, canRemove, type Role } from "@/server/rbac";
+import { assertNotDemo, can, canChangeRole, canRemove, type Role } from "@/server/rbac";
 import { logActivity } from "./activity";
 import { notify } from "./notifications";
 
@@ -47,9 +47,11 @@ export function listEmployees(ctx: Ctx) {
 }
 
 export function changeRole(ctx: Ctx, input: { memberId: string; role: Exclude<Role, "owner"> }) {
+  assertNotDemo(ctx);
   tenant(ctx).transaction((t) => {
     const target = t.get(member, input.memberId);
     if (!canChangeRole(ctx.role, target.role, input.role)) throw forbidden();
+    if (target.role === input.role) return; // same role: no write, no activity, no notification
     t.update(member, target.id, { role: input.role });
     if (!can(input.role, "invite.manage")) revokeInvitesBy(t, target.userId);
     logActivity(t, ctx, {
@@ -69,6 +71,7 @@ export function changeRole(ctx: Ctx, input: { memberId: string; role: Exclude<Ro
 }
 
 export function removeMember(ctx: Ctx, input: { memberId: string }) {
+  assertNotDemo(ctx);
   tenant(ctx).transaction((t) => {
     const target = t.get(member, input.memberId);
     if (!canRemove(ctx.role, target.role)) throw forbidden();

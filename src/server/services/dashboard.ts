@@ -9,6 +9,7 @@ import { list as listActivity } from "./activity";
 /** All dashboard widgets in one read (one query per table, all via tenant()). Any member may read (Q4). */
 export function getDashboard(ctx: Ctx, now: Date = new Date()) {
   const t = tenant(ctx);
+  // shortcut: loads every deal/customer/project/task row per visit and aggregates in JS; fine at SMB scale, move to SQL aggregates (plus a short cache) when a workspace reaches tens of thousands of rows.
   const today = todayIn(ctx.timezone, now);
   const deals = t.select({ customerId: deal.customerId, valueCents: deal.valueCents, stage: deal.stage, closeDate: deal.closeDate }, deal).all();
   const customers = t.select({ id: customer.id, name: customer.name, createdAt: customer.createdAt }, customer).all();

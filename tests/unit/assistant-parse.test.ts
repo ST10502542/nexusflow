@@ -128,3 +128,17 @@ describe("parse: refusal, unsupported, input limits", () => {
     expect(r.kind).toBe("intent");
   });
 });
+
+describe("parse: write refusal is limited to imperative requests", () => {
+  it.each(["Which projects close this week?", "what tasks are set to close soon", "projects that will be archived", "who can move the most tasks, workload"])(
+    "keeps read question: %s",
+    (q) => expect(parse(q, catNoOps).kind).not.toBe("refused"),
+  );
+  it("answers 'Which projects close this week?' as a projects question", () => {
+    expect(parse("Which projects close this week?", catNoOps).kind).not.toBe("refused");
+  });
+  it.each(["Can you close the Mobile App project", "could you please delete overdue tasks", "show overdue tasks and then delete them", "I want you to rename a project", "Show projects. Archive them"])(
+    "refuses write request: %s",
+    (q) => expect(parse(q, catNoOps).kind).toBe("refused"),
+  );
+});

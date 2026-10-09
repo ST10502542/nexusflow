@@ -51,7 +51,17 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[proj
             <NewTaskButton projectId={p.id} members={board.members} />
             {canWrite && (
               <ProjectActions
-                project={p}
+                project={{
+                  id: p.id,
+                  name: p.name,
+                  description: p.description,
+                  teamId: p.team?.id ?? null,
+                  leadId: p.lead?.id ?? null,
+                  customerId: p.customer?.id ?? null,
+                  startDate: p.startDate,
+                  dueDate: p.dueDate,
+                  status: p.status,
+                }}
                 redirectTo="/projects"
                 teams={listTeams(ctx)}
                 customers={listCustomerOptions(ctx)}

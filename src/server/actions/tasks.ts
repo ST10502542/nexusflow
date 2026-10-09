@@ -6,7 +6,7 @@ import { defineAction } from "@/server/action";
 import * as tasks from "@/server/services/tasks";
 
 const refresh = () => {
-  revalidatePath("/projects/[id]", "page");
+  revalidatePath("/projects/[projectId]", "page");
   revalidatePath("/my-tasks");
   revalidatePath("/dashboard");
 };

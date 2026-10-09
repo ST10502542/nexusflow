@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/format";
 import type { RiskRow } from "./run";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -7,7 +8,7 @@ export function summarize(rows: RiskRow[]): string[] {
   return rows.map((r, i) => {
     const h = r.health;
     const parts = [
-      h.overdue ? `${plural(h.daysOverdue, "day")} overdue` : h.dueSoonLowProgress ? `due ${r.dueDate}` : "",
+      h.overdue ? `${plural(h.daysOverdue, "day")} overdue` : h.dueSoonLowProgress ? `due ${formatDate(r.dueDate!)}` : "",
       `${h.pctDone}% done`,
       h.blocked ? plural(h.blocked, "blocked task") : "",
       h.overdueTasks ? plural(h.overdueTasks, "overdue task") : "",

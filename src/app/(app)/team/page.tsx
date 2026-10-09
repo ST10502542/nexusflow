@@ -5,6 +5,7 @@ import { TeamsPanel } from "@/components/team/teams-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateTime } from "@/lib/format";
 import { requirePageCtx } from "@/server/context";
+import { DEMO_SLUG } from "@/server/seed/constants";
 import { can, canChangeRole, canInviteRole, canRemove } from "@/server/rbac";
 import { listPending } from "@/server/services/invites";
 import { listEmployees } from "@/server/services/members";
@@ -18,18 +19,24 @@ export default async function TeamPage() {
   const ctx = await requirePageCtx();
   const employees = listEmployees(ctx);
   const teams = listTeams(ctx);
+  const demo = ctx.workspaceSlug === DEMO_SLUG; // the backend rejects these writes there, so do not offer them
   const canInvite = can(ctx.role, "invite.manage");
   // listPending throws FORBIDDEN for other roles, so only fetch it for owner/admin.
   const invites = canInvite ? listPending(ctx) : [];
   const rows = employees.map((e) => ({
     ...e,
     isSelf: e.userId === ctx.userId,
-    roleOptions: e.userId === ctx.userId ? [] : ASSIGNABLE.filter((r) => canChangeRole(ctx.role, e.role, r)),
-    canRemove: e.userId !== ctx.userId && canRemove(ctx.role, e.role),
+    roleOptions: demo || e.userId === ctx.userId ? [] : ASSIGNABLE.filter((r) => canChangeRole(ctx.role, e.role, r)),
+    canRemove: !demo && e.userId !== ctx.userId && canRemove(ctx.role, e.role),
   }));
   return (
     <>
       <PageHeader title="Team" description="People, teams and invites for your workspace." />
+      {demo && (
+        <p role="note" className="rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
+          Disabled in the demo workspace: changing roles, removing members and invites.
+        </p>
+      )}
       <Tabs defaultValue="employees">
         <TabsList>
           <TabsTrigger value="employees">Employees</TabsTrigger>
@@ -50,6 +57,7 @@ export default async function TeamPage() {
           <TabsContent value="invites" className="pt-4">
             <InvitesPanel
               roles={ASSIGNABLE.filter((r) => canInviteRole(ctx.role, r))}
+              readOnly={demo}
               invites={invites.map((i) => ({
                 id: i.id,
                 role: i.role,

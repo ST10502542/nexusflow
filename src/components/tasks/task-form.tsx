@@ -96,7 +96,7 @@ export function EditTaskForm({ task, members, canDelete, backHref }: { task: Tas
     <>
       <form className="surface grid gap-4 p-5" onSubmit={submit} noValidate aria-label="Edit task">
         {conflict ? (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5 text-sm text-warning">
             <span>{error.message}</span>
             <Button type="button" size="sm" variant="outline" onClick={() => router.refresh()}>
               <RefreshCwIcon /> Load latest

@@ -2,7 +2,13 @@
 import { MAX_QUESTION_LENGTH } from "./prompts";
 import type { Catalog, DueWindow, Intent, Named, Parsed } from "./types";
 
-const WRITE_VERBS = /\b(delete|remove|create|add|update|change|assign|move|mark|close|archive|rename|set|edit)\b/;
+const VERB = "(?:delete|remove|create|add|update|change|assign|move|mark|close|archive|rename|set|edit)";
+// Refuse only imperative/write requests: verb-led ("delete all tasks"), politely asked ("please remove", "can you close"), or a verb
+// starting a later clause ("show tasks and delete them"). Read questions that merely contain the word ("which projects close this week?") pass.
+// Alternatives must not overlap inside the `*` (an optional "please" after "you" made "can you please " x N backtrack 2^N): the outer
+// repeat already matches "can you" then "please".
+const LEAD = String.raw`(?:please\s+|kindly\s+|(?:can|could|would|will)\s+you\s+|i\s+(?:want|need)\s+(?:you\s+)?to\s+|i'?d\s+like\s+(?:you\s+)?to\s+|let'?s\s+|go\s+ahead\s+and\s+)*`;
+const WRITE_REQUEST = new RegExp(String.raw`(?:^|[.;!]\s*|\b(?:and|then|also)\s+)` + LEAD + VERB + String.raw`\b`);
 
 // Words that end a team/person phrase (and are never part of one).
 const STOP = new Set(
@@ -116,7 +122,7 @@ function dueWindow(lower: string): DueWindow | undefined {
 export function parse(question: string, catalog: Catalog): Parsed {
   const q = question.trim().slice(0, MAX_QUESTION_LENGTH);
   const lower = q.toLowerCase();
-  if (WRITE_VERBS.test(lower)) return { kind: "refused" };
+  if (WRITE_REQUEST.test(lower)) return { kind: "refused" };
 
   // 1. intent, most specific first
   const topN = lower.match(/\btop\s+(\d+\s+)?customers?\b/);

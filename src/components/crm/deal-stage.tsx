@@ -1,15 +1,16 @@
+import type { DEAL_STAGES } from "@/server/db/schema";
 import { Badge } from "@/components/ui/badge";
 import { formatMoney } from "@/lib/format";
 
-export type DealStage = "lead" | "qualified" | "proposal" | "won" | "lost";
+export type DealStage = (typeof DEAL_STAGES)[number];
 
 /** One entry per stage: label, badge colours (text always present, never colour alone) and strip bar colour. */
 export const STAGES: Record<DealStage, { label: string; badge: string; bar: string }> = {
   lead: { label: "Lead", badge: "bg-slate-100 text-slate-800 dark:bg-slate-500/20 dark:text-slate-200", bar: "bg-slate-400" },
   qualified: { label: "Qualified", badge: "bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200", bar: "bg-sky-500" },
   proposal: { label: "Proposal", badge: "bg-violet-100 text-violet-900 dark:bg-violet-500/20 dark:text-violet-200", bar: "bg-violet-500" },
-  won: { label: "Won", badge: "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200", bar: "bg-emerald-500" },
-  lost: { label: "Lost", badge: "bg-rose-100 text-rose-900 dark:bg-rose-500/20 dark:text-rose-200", bar: "bg-rose-500" },
+  won: { label: "Won", badge: "bg-success/15 text-success", bar: "bg-success" },
+  lost: { label: "Lost", badge: "bg-destructive/10 text-destructive", bar: "bg-destructive" },
 };
 export const STAGE_ORDER = Object.keys(STAGES) as DealStage[];
 

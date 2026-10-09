@@ -10,15 +10,15 @@ export type TaskPriority = (typeof PRIORITIES)[number];
 export const STATUS_META: Record<TaskStatus, { label: string; dot: string }> = {
   todo: { label: "To Do", dot: "bg-slate-400" },
   in_progress: { label: "In Progress", dot: "bg-primary" },
-  blocked: { label: "Blocked", dot: "bg-rose-500" },
-  done: { label: "Done", dot: "bg-emerald-500" },
+  blocked: { label: "Blocked", dot: "bg-destructive" },
+  done: { label: "Done", dot: "bg-success" },
 };
 
 export const PRIORITY_META: Record<TaskPriority, { label: string; icon: typeof EqualIcon; tone: string }> = {
   low: { label: "Low", icon: ChevronDownIcon, tone: "text-muted-foreground" },
   medium: { label: "Medium", icon: EqualIcon, tone: "text-sky-600 dark:text-sky-400" },
   high: { label: "High", icon: ChevronUpIcon, tone: "text-orange-600 dark:text-orange-400" },
-  urgent: { label: "Urgent", icon: ChevronsUpIcon, tone: "text-rose-600 dark:text-rose-400" },
+  urgent: { label: "Urgent", icon: ChevronsUpIcon, tone: "text-destructive" },
 };
 
 /** Icon plus text so priority never relies on colour alone. */

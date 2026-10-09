@@ -3,6 +3,8 @@
 import type { Role } from "@/server/rbac";
 
 export const DEMO_DOMAIN = "acme.test";
+import { DEMO_SLUG } from "./constants";
+export { DEMO_SLUG };
 export const DEMO_PASSWORD = "demo1234";
 export const DEMO_OWNER = `owner@${DEMO_DOMAIN}`;
 /** The demo domain is reserved: signup and invites reject it, so only the seed can create (and reset) these accounts. */

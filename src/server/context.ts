@@ -11,6 +11,7 @@ export type Ctx = {
   userName: string;
   workspaceId: string;
   workspaceName: string;
+  workspaceSlug?: string; // optional so test ctx literals stay valid
   role: Role;
   timezone: string;
 };
@@ -26,6 +27,7 @@ export const requireCtx = cache(async (): Promise<Ctx> => {
     userName: session.user.name,
     workspaceId: m.workspaceId,
     workspaceName: m.workspaceName,
+    workspaceSlug: m.workspaceSlug,
     role: m.role,
     timezone: m.timezone,
   };

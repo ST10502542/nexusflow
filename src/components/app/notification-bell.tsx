@@ -2,7 +2,7 @@
 
 import { BellIcon, CheckCheckIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { relativeTime } from "@/lib/format";
@@ -17,11 +17,15 @@ export function NotificationBell() {
   const [data, setData] = useState<Payload>({ unreadCount: 0, items: [] });
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  const signedOut = useRef(false);
 
   const load = useCallback(async (): Promise<boolean> => {
     try {
       const res = await fetch("/api/notifications", { cache: "no-store" });
-      if (res.status === 401) return false; // signed out: stop polling
+      if (res.status === 401) {
+        signedOut.current = true; // signed out: stop polling, including on focus
+        return false;
+      }
       if (!res.ok) throw new Error();
       setData(await res.json());
       setFailed(false);
@@ -34,7 +38,7 @@ export function NotificationBell() {
   useEffect(() => {
     const timer = setInterval(() => tick(), POLL_MS);
     const tick = () => {
-      if (document.visibilityState === "hidden") return;
+      if (signedOut.current || document.visibilityState === "hidden") return;
       void load().then((ok) => !ok && clearInterval(timer));
     };
     tick();

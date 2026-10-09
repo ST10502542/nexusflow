@@ -55,6 +55,7 @@ describe("AC-S5-1: the headline question on the seeded demo", () => {
     expect(a.label).toBe("Rule-based");
     expect(a.kind).toBe("result");
     expect(a.interpretation).toBe("Filter: projects, team = Development, overdue");
+    expect(a.filters).toEqual(["projects", "team = Development", "overdue"]);
     expect(a.items!.map((i) => i.title).sort()).toEqual(["Customer Portal Rebuild", "Mobile App v2"]);
     expect(a.items!.map((i) => i.id).sort()).toEqual(expected.map((p) => p.id).sort());
     for (const i of a.items!) expect(i.href).toBe(`/projects/${i.id}`);

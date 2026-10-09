@@ -40,8 +40,10 @@ export const catalogOf = (d: AssistantData): Catalog => ({
 });
 
 export type RiskRow = { id: string; name: string; dueDate: string | null; health: ProjectHealth; topName: string | null };
-export type RunResult = Pick<AssistantAnswer, "interpretation" | "items" | "table" | "message"> & { empty?: string; risks?: RiskRow[] };
+export type RunResult = Pick<AssistantAnswer, "interpretation" | "filters" | "items" | "table" | "message"> & { empty?: string; risks?: RiskRow[] };
 
+/** Chips as data (names may contain commas) plus the readable text form. */
+const fx = (filters: string[]) => ({ filters, interpretation: `Filter: ${filters.join(", ")}` });
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const dueMeta = (due: string | null, today: string) => {
   if (!due) return "no due date";
@@ -86,7 +88,7 @@ export function execute(intent: Intent, d: AssistantData): RunResult {
       const word = { overdue: "overdue", at_risk: "at-risk", open: "open" }[intent.status];
       const { rows: shown, note } = cap(rows);
       return {
-        interpretation: `Filter: ${["projects", ...kv("team", intent.team), ...kv("lead", intent.lead), ...kv("customer", intent.customer), ...kv("project", intent.project), word].join(", ")}`,
+        ...fx(["projects", ...kv("team", intent.team), ...kv("lead", intent.lead), ...kv("customer", intent.customer), ...kv("project", intent.project), word]),
         empty: `${withName("No", word, intent.team?.name, "projects")}${intent.lead ? ` led by ${intent.lead.name}` : ""}${intent.customer ? ` for ${intent.customer.name}` : ""}.${intent.status === "open" ? "" : " Nice."}`,
         items: shown.map(projectItem),
         message: note,
@@ -97,7 +99,7 @@ export function execute(intent: Intent, d: AssistantData): RunResult {
       const rows = taskRows(intent, intent.status === "overdue" ? (x) => isTaskOverdue(x, today) : (x) => x.status !== "done");
       const { rows: shown, note } = cap(rows);
       return {
-        interpretation: `Filter: ${["tasks", ...kv("assignee", intent.assignee), ...kv("team", intent.team), ...kv("project", intent.project), intent.status].join(", ")}`,
+        ...fx(["tasks", ...kv("assignee", intent.assignee), ...kv("team", intent.team), ...kv("project", intent.project), intent.status]),
         empty: `${withName("No", intent.status, intent.team?.name, "tasks")}${intent.assignee ? ` for ${intent.assignee.name}` : ""}${intent.project ? ` in ${intent.project.name}` : ""}.${intent.status === "overdue" ? " Nice." : ""}`,
         items: shown.map(taskItem),
         message: note,
@@ -108,14 +110,14 @@ export function execute(intent: Intent, d: AssistantData): RunResult {
       const [from, to] = w.kind === "this_week" ? Object.values(weekBounds(today)) : w.kind === "next_week" ? Object.values(weekBounds(addDays(today, 7))) : [today, addDays(today, w.n)];
       const label = w.kind === "days" ? `within ${w.n} days` : w.kind.replace("_", " ");
       const inRange = (due: string | null) => !!due && due >= from && due <= to;
-      const interpretation = `Filter: ${[intent.entity, ...kv("team", intent.team), ...kv(intent.entity === "projects" ? "lead" : "assignee", intent.person), `due ${label} (${from} to ${to})`].join(", ")}`;
+      const filters = fx([intent.entity, ...kv("team", intent.team), ...kv(intent.entity === "projects" ? "lead" : "assignee", intent.person), `due ${label} (${from} to ${to})`]);
       const empty = `No ${intent.entity} due ${label}${intent.team ? ` for the ${intent.team.name} team` : ""}${intent.person ? ` for ${intent.person.name}` : ""}.`;
       if (intent.entity === "projects") {
         const { rows, note } = cap(projectRows({ team: intent.team, lead: intent.person }, (_h, p) => p.status !== "completed" && inRange(p.dueDate)).sort((a, b) => (a.p.dueDate ?? "").localeCompare(b.p.dueDate ?? "")));
-        return { interpretation, empty, items: rows.map(projectItem), message: note };
+        return { ...filters, empty, items: rows.map(projectItem), message: note };
       }
       const { rows, note } = cap(taskRows({ team: intent.team, assignee: intent.person }, (x) => x.status !== "done" && inRange(x.dueDate)));
-      return { interpretation, empty, items: rows.map(taskItem), message: note };
+      return { ...filters, empty, items: rows.map(taskItem), message: note };
     }
     case "workload": {
       const inTeam = intent.team ? new Set(d.memberships.filter((m) => m.teamId === intent.team!.id).map((m) => m.userId)) : null;
@@ -127,7 +129,7 @@ export function execute(intent: Intent, d: AssistantData): RunResult {
         })
         .sort((a, b) => b.open - a.open || a.name.localeCompare(b.name));
       return {
-        interpretation: `Filter: ${["workload", ...kv("team", intent.team)].join(", ")}`,
+        ...fx(["workload", ...kv("team", intent.team)]),
         empty: `No people${intent.team ? ` in the ${intent.team.name} team` : ""} to show.`,
         table: rows.length ? { columns: ["Person", "Open tasks", "Overdue"], rows: rows.map((r) => [r.name, String(r.open), String(r.overdue)]) } : undefined,
       };
@@ -140,12 +142,12 @@ export function execute(intent: Intent, d: AssistantData): RunResult {
         : intent.period === "last_month" ? r.lastMonthCents
         : Array.from({ length: 12 }, (_, i) => wonCentsInMonth(d.deals, `${year}-${String(i + 1).padStart(2, "0")}`)).reduce((a, b) => a + b, 0);
       const label = intent.period.replace("_", " ");
-      return { interpretation: `Filter: revenue, ${label}, Won deals`, table: { columns: ["Period", "Won revenue"], rows: [[label[0].toUpperCase() + label.slice(1), formatMoney(cents)]] } };
+      return { ...fx(["revenue", label, "Won deals"]), table: { columns: ["Period", "Won revenue"], rows: [[label[0].toUpperCase() + label.slice(1), formatMoney(cents)]] } };
     }
     case "top_customers": {
       const rows = topCustomers(d.customers, d.deals, intent.n);
       return {
-        interpretation: `Filter: customers, top ${intent.n} by Won revenue`,
+        ...fx(["customers", `top ${intent.n} by Won revenue`]),
         empty: "No Won deals yet, so there are no top customers to show.",
         table: rows.length ? { columns: ["Customer", "Won revenue"], rows: rows.map((c) => [c.name, formatMoney(c.wonCents)]) } : undefined,
       };

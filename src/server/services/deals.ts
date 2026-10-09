@@ -48,11 +48,11 @@ export function createDeal(ctx: Ctx, input: DealInput, now = new Date()) {
   });
 }
 
-/** Full replace; an absent stage keeps the current one. A won/lost deal with a blank close date gets today. */
+/** Full replace; an absent stage keeps the current one. A won/lost deal with a blank close date gets today. Returns the previous customerId (for cache revalidation). */
 export function updateDeal(ctx: Ctx, input: DealInput & { dealId: string }, now = new Date()) {
   assertCan(ctx, "crm.write");
   const d = parse(input);
-  tenant(ctx).transaction((t) => {
+  return tenant(ctx).transaction((t) => {
     const before = t.get(deal, input.dealId);
     t.get(customer, d.customerId);
     const stage = d.stage ?? before.stage;
@@ -67,6 +67,7 @@ export function updateDeal(ctx: Ctx, input: DealInput & { dealId: string }, now 
     if (stage !== before.stage) {
       logActivity(t, ctx, { action: "deal.stage_changed", itemType: "deal", itemId: before.id, itemName: d.title, meta: { from: before.stage, to: stage } });
     }
+    return { previousCustomerId: before.customerId };
   });
 }
 
