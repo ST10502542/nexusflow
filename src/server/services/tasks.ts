@@ -2,12 +2,15 @@
 import { and, asc, eq, getTableColumns, max, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { Ctx } from "@/server/context";
-import { member, project, task, TASK_PRIORITIES, TASK_STATUSES, user } from "@/server/db/schema";
+import { attachment, member, project, task, TASK_PRIORITIES, TASK_STATUSES, user } from "@/server/db/schema";
 import { tenant, type Tenant } from "@/server/db/tenant";
 import { todayIn } from "@/server/domain/dates";
 import { isTaskOverdue } from "@/server/domain/risk";
 import { conflict, forbidden, notFound, validation } from "@/server/errors";
 import { can } from "@/server/rbac";
+import { removeStored } from "@/server/storage";
+import { countByTask as attachmentCounts, listAttachments } from "./attachments";
+import { countByTask as commentCounts, listComments } from "./comments";
 import { logActivity } from "./activity";
 import { notify } from "./notifications";
 import { getProject } from "./projects";
@@ -168,26 +171,29 @@ export function moveTask(ctx: Ctx, input: z.input<typeof moveTaskSchema>, now = 
   });
 }
 
-/** Creator, or anyone with task.deleteAny. Comments/attachments cascade by FK once SLICE-5 adds them. */
+/** Creator, or anyone with task.deleteAny. Comments/attachments cascade by FK; files are unlinked after commit. */
 export function deleteTask(ctx: Ctx, input: { taskId: string }) {
-  tenant(ctx).transaction((t) => {
+  const files = tenant(ctx).transaction((t) => {
     const row = t.get(task, input.taskId);
     if (row.createdById !== ctx.userId && !can(ctx.role, "task.deleteAny")) throw forbidden();
+    const names = t.select({ n: attachment.storedName }, attachment, eq(attachment.taskId, row.id)).all().map((a) => a.n);
     t.remove(task, row.id);
     logActivity(t, ctx, { action: "task.deleted", itemType: "task", itemId: row.id, itemName: row.title, projectId: row.projectId });
+    return names;
   });
+  removeStored(files);
 }
 
-// SLICE-5 replaces the zeros with real comment / attachment counts.
-const card = (r: typeof task.$inferSelect & { assigneeName: string | null }, today: string) => ({
+type Counts = { comments: number; attachments: number };
+const card = (r: typeof task.$inferSelect & { assigneeName: string | null }, today: string, c: Counts) => ({
   id: r.id,
   title: r.title,
   assignee: r.assigneeId ? { id: r.assigneeId, name: r.assigneeName ?? "" } : null,
   priority: r.priority,
   dueDate: r.dueDate,
   overdue: isTaskOverdue(r, today),
-  commentCount: 0,
-  attachmentCount: 0,
+  commentCount: c.comments,
+  attachmentCount: c.attachments,
   version: r.version,
 });
 export type TaskCard = ReturnType<typeof card>;
@@ -202,8 +208,12 @@ export function getBoard(ctx: Ctx, projectId: string, now = new Date()) {
   const proj = getProject(ctx, projectId, now); // NOT_FOUND for unknown / foreign ids
   const today = todayIn(ctx.timezone, now);
   const columns = Object.fromEntries(TASK_STATUSES.map((s) => [s, [] as TaskCard[]])) as Record<Status, TaskCard[]>;
-  for (const r of withAssignee(t, eq(task.projectId, projectId)).orderBy(asc(task.position), asc(task.createdAt)).all()) {
-    columns[r.status].push(card(r, today));
+  const rows = withAssignee(t, eq(task.projectId, projectId)).orderBy(asc(task.position), asc(task.createdAt)).all();
+  const ids = rows.map((r) => r.id);
+  const cc = commentCounts(t, ids);
+  const ac = attachmentCounts(t, ids);
+  for (const r of rows) {
+    columns[r.status].push(card(r, today, { comments: cc.get(r.id) ?? 0, attachments: ac.get(r.id) ?? 0 }));
   }
   return { project: proj, columns, members: workspaceMembers(t) };
 }
@@ -220,8 +230,10 @@ export function getTask(ctx: Ctx, id: string, now = new Date()) {
   const r = withAssignee(t, eq(task.id, id)).get();
   if (!r) throw notFound();
   const proj = t.get(project, r.projectId);
+  const comments = listComments(t, ctx, r.id);
+  const attachments = listAttachments(t, ctx, r.id);
   return {
-    ...card(r, todayIn(ctx.timezone, now)),
+    ...card(r, todayIn(ctx.timezone, now), { comments: comments.length, attachments: attachments.length }),
     description: r.description,
     status: r.status,
     projectId: proj.id,
@@ -230,8 +242,8 @@ export function getTask(ctx: Ctx, id: string, now = new Date()) {
     completedAt: r.completedAt,
     canDelete: r.createdById === ctx.userId || can(ctx.role, "task.deleteAny"),
     members: workspaceMembers(t),
-    comments: [], // SLICE-5
-    attachments: [], // SLICE-5
+    comments,
+    attachments,
   };
 }
 

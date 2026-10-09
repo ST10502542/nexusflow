@@ -63,10 +63,11 @@ export function KanbanBoard({ columns }: { columns: Columns }) {
   );
 
   /** Optimistic: the caller already updated `cols`; persist, and roll back to `snapshot` on any failure. */
-  async function persist(id: string, to: TaskStatus, index: number, snapshot: Columns) {
+  async function persist(id: string, to: TaskStatus, index: number, snapshot: Columns, success?: string) {
     try {
       const r = await moveTask({ taskId: id, toStatus: to, toIndex: index });
       if (!r.ok) throw new Error(r.error.message);
+      if (success) toast.success(success);
       router.refresh();
     } catch (e) {
       setCols(snapshot);
@@ -80,8 +81,7 @@ export function KanbanBoard({ columns }: { columns: Columns }) {
     const t = from && cols[from].find((c) => c.id === id);
     if (!from || !t || from === to) return;
     setCols({ ...cols, [from]: cols[from].filter((c) => c.id !== id), [to]: [...cols[to], t] });
-    toast.success(`Moved to ${STATUS_META[to].label}`);
-    void persist(id, to, cols[to].length, cols);
+    void persist(id, to, cols[to].length, cols, `Moved to ${STATUS_META[to].label}`);
   }
 
   function onDragStart({ active: a }: DragStartEvent) {

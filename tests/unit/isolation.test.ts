@@ -1,9 +1,11 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { TENANT_TABLES, activity, customer, invite, member, notification, project, task, team } from "@/server/db/schema";
+import { TENANT_TABLES, activity, attachment, comment, customer, invite, member, notification, project, task, team } from "@/server/db/schema";
 import { tenant } from "@/server/db/tenant";
 import { list as listActivity, logActivity } from "@/server/services/activity";
+import { addAttachment, deleteAttachment, getAttachment } from "@/server/services/attachments";
+import { addComment, deleteComment, editComment } from "@/server/services/comments";
 import { createInvite, listPending, revokeInvite } from "@/server/services/invites";
 import { createProject, deleteProject, getProject, listProjects, updateProject } from "@/server/services/projects";
 import { createTask, deleteTask, getBoard, getTask, moveTask, myTasks, updateTask } from "@/server/services/tasks";
@@ -28,6 +30,10 @@ function seedTwo() {
   const bProject = createProject(b.ctx, { name: "Globex Project", teamId: bTeam, leadId: bMember.ctx.userId }).id;
   const bTask = tenant(b.ctx).insert(task, { projectId: bProject, title: "secret", position: 0, createdById: b.ctx.userId }).id;
   const bCustomer = tenant(b.ctx).insert(customer, { name: "Globex Client" }).id;
+  const bComment = addComment(b.ctx, { taskId: bTask, body: "secret comment" }).id;
+  const bAttachment = tenant(b.ctx).insert(attachment, {
+    taskId: bTask, uploaderId: b.ctx.userId, originalName: "s.pdf", storedName: `${crypto.randomUUID()}.pdf`, mimeType: "application/pdf", sizeBytes: 1,
+  }).id;
   const ofB = <T extends { workspaceId: unknown; id: string }>(rows: T[]) => one(rows).id;
   return {
     a,
@@ -41,6 +47,8 @@ function seedTwo() {
     bProject,
     bTask,
     bCustomer,
+    bComment,
+    bAttachment,
   };
 }
 
@@ -136,8 +144,20 @@ describe("cross-tenant isolation (Acme ctx against Globex ids)", () => {
     expect(db.select().from(task).where(eq(task.id, bTask)).get()).toMatchObject({ title: "secret", status: "todo", version: 1 });
   });
 
+  it("comment + attachment: add/edit/delete/download-lookup give NOT_FOUND; B task shows none to A", async () => {
+    const { a, bTask, bComment, bAttachment } = seedTwo();
+    expect(() => addComment(a.ctx, { taskId: bTask, body: "x" })).toThrowError(NF);
+    expect(() => editComment(a.ctx, { commentId: bComment, body: "x" })).toThrowError(NF);
+    expect(() => deleteComment(a.ctx, { commentId: bComment })).toThrowError(NF);
+    expect(() => getAttachment(a.ctx, bAttachment)).toThrowError(NF);
+    expect(() => deleteAttachment(a.ctx, { attachmentId: bAttachment })).toThrowError(NF);
+    await expect(addAttachment(a.ctx, bTask, new File(["x"], "x.txt"))).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(db.select().from(comment).where(eq(comment.id, bComment)).get()?.body).toBe("secret comment");
+    expect(db.select().from(attachment).where(eq(attachment.id, bAttachment)).get()).toBeTruthy();
+  });
+
   it("every tenant table with an id column refuses cross-tenant get/update/remove", () => {
-    const { a, bTeam, bInvite, bNotification, bActivity, bMemberRow, bProject, bTask, bCustomer } = seedTwo();
+    const { a, bTeam, bInvite, bNotification, bActivity, bMemberRow, bProject, bTask, bCustomer, bComment, bAttachment } = seedTwo();
     const t = tenant(a.ctx);
     const cases = [
       [team, bTeam],
@@ -148,6 +168,8 @@ describe("cross-tenant isolation (Acme ctx against Globex ids)", () => {
       [project, bProject],
       [task, bTask],
       [customer, bCustomer],
+      [comment, bComment],
+      [attachment, bAttachment],
     ] as const;
     for (const [table, id] of cases) {
       expect(() => t.get(table, id)).toThrowError(NF);

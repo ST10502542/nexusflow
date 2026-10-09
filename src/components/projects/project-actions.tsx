@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { FormError, FormField } from "@/components/forms/form-field";
-import { NativeSelect } from "@/components/forms/native-select";
+import { Select, type SelectOption } from "@/components/forms/select";
 import { STATUS_LABEL } from "@/components/projects/project-badges";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,7 +27,7 @@ export type ProjectFormValues = {
   dueDate: string | null;
   status: keyof typeof STATUS_LABEL;
 };
-type Option = { id: string; name: string };
+type Option = SelectOption;
 type Lists = { teams: Option[]; people: Option[] };
 
 function ProjectFormDialog({
@@ -94,48 +94,6 @@ function ProjectFormDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function Select({
-  id,
-  label,
-  value,
-  options,
-  none,
-  error,
-}: {
-  id: string;
-  label: string;
-  value?: string | null;
-  options: Option[];
-  none?: string;
-  error?: string;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <NativeSelect
-        id={id}
-        name={id}
-        defaultValue={value ?? ""}
-        className="block h-10 w-full normal-case"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      >
-        {none && <option value="">{none}</option>}
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </NativeSelect>
-      {error && (
-        <p id={`${id}-error`} className="text-[0.8rem] text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }
 

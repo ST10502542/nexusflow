@@ -2,12 +2,13 @@
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { z } from "zod";
 import type { Ctx } from "@/server/context";
-import { customer, project, PROJECT_STATUSES, task, team, user } from "@/server/db/schema";
+import { attachment, customer, project, PROJECT_STATUSES, task, team, user } from "@/server/db/schema";
 import { tenant, type Tenant } from "@/server/db/tenant";
 import { projectHealth } from "@/server/domain/risk";
 import { todayIn } from "@/server/domain/dates";
 import { notFound, validation } from "@/server/errors";
 import { assertCan } from "@/server/rbac";
+import { removeStored } from "@/server/storage";
 import { logActivity } from "./activity";
 
 // Blank selects arrive as "" (FormData) or null (JSON): both mean "not set".
@@ -102,13 +103,21 @@ export function updateProject(ctx: Ctx, input: ProjectInput & { projectId: strin
   });
 }
 
-/** Tasks cascade through the FK. Comments/attachments (and their files) are wired in SLICE-5. Activity rows stay. */
+/** Tasks, comments and attachment rows cascade through FKs; files are unlinked after commit. Activity rows stay. */
 export function deleteProject(ctx: Ctx, input: { projectId: string }) {
   assertCan(ctx, "project.write");
-  tenant(ctx).transaction((t) => {
+  const files = tenant(ctx).transaction((t) => {
+    t.get(project, input.projectId); // NOT_FOUND before collecting anything
+    const names = t
+      .select({ n: attachment.storedName }, attachment)
+      .innerJoin(task, and(eq(task.id, attachment.taskId), eq(task.workspaceId, attachment.workspaceId), eq(task.projectId, input.projectId)))
+      .all()
+      .map((a) => a.n);
     const row = t.remove(project, input.projectId);
     logActivity(t, ctx, { action: "project.deleted", itemType: "project", itemId: row.id, itemName: row.name, projectId: row.id });
+    return names;
   });
+  removeStored(files);
 }
 
 const view = (

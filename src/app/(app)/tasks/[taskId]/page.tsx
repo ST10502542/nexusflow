@@ -3,6 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/app/page-header";
 import { DueChip, PriorityMarker, STATUS_META } from "@/components/board/task-meta";
+import { AttachmentList } from "@/components/tasks/attachment-list";
+import { AttachmentUpload } from "@/components/tasks/attachment-upload";
+import { CommentForm } from "@/components/tasks/comment-form";
+import { CommentList } from "@/components/tasks/comment-list";
 import { EditTaskForm } from "@/components/tasks/task-form";
 import { buttonVariants } from "@/components/ui/button";
 import { requirePageCtx } from "@/server/context";
@@ -55,6 +59,22 @@ export default async function TaskPage({ params }: PageProps<"/tasks/[taskId]">)
           canDelete={t.canDelete}
           backHref={back}
         />
+      </div>
+      <div className="grid max-w-2xl gap-6">
+        <section aria-labelledby="comments-h" className="surface grid gap-4 p-5">
+          <h2 id="comments-h" className="text-base font-semibold">
+            Comments ({t.comments.length})
+          </h2>
+          <CommentList comments={t.comments} tz={ctx.timezone} />
+          <CommentForm taskId={t.id} />
+        </section>
+        <section aria-labelledby="attachments-h" className="surface grid gap-4 p-5">
+          <h2 id="attachments-h" className="text-base font-semibold">
+            Attachments ({t.attachments.length})
+          </h2>
+          <AttachmentList attachments={t.attachments} tz={ctx.timezone} />
+          <AttachmentUpload taskId={t.id} />
+        </section>
       </div>
     </>
   );

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { PRIORITIES, PRIORITY_META, STATUSES, STATUS_META, type TaskPriority, type TaskStatus } from "@/components/board/task-meta";
 import { FormError, FormField } from "@/components/forms/form-field";
-import { Select } from "@/components/projects/project-actions";
+import { Select } from "@/components/forms/select";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";

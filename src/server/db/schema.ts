@@ -197,5 +197,43 @@ export const task = sqliteTable(
   ],
 );
 
+export const comment = sqliteTable(
+  "comment",
+  {
+    id: id(),
+    workspaceId: wsId(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => task.id, { onDelete: "cascade" }),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => user.id),
+    body: text("body").notNull(),
+    editedAt: ms("edited_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("comment_task_idx").on(t.taskId)],
+);
+
+export const attachment = sqliteTable(
+  "attachment",
+  {
+    id: id(),
+    workspaceId: wsId(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => task.id, { onDelete: "cascade" }),
+    uploaderId: text("uploader_id")
+      .notNull()
+      .references(() => user.id),
+    originalName: text("original_name").notNull(),
+    storedName: text("stored_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("attachment_task_idx").on(t.taskId)],
+);
+
 /** Every table carrying workspaceId. Later slices append theirs. */
-export const TENANT_TABLES = [member, invite, team, teamMember, notification, activity, customer, project, task] as const;
+export const TENANT_TABLES = [member, invite, team, teamMember, notification, activity, customer, project, task, comment, attachment] as const;
