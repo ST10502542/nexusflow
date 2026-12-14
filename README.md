@@ -1,8 +1,16 @@
 # NexusFlow
 
-**A lightweight business operations platform** combining project management, kanban boards, light CRM, and team collaboration — purpose-built as a portfolio MVP with zero paid dependencies.
+**A lightweight business operations platform** combining project management, kanban boards, light CRM, and team collaboration. Built as a portfolio MVP with zero paid dependencies. All data is fictional demo data.
 
 NexusFlow brings together the team coordination of Monday.com, the task execution of ClickUp, and customer relationship basics, all in a single workspace. Multi-tenant RBAC, copyable invite links, a rule-based AI Operations Assistant, and an overdue/at-risk dashboard help teams stay aligned and proactive.
+
+![NexusFlow dashboard](docs/screenshots/home.png)
+
+## Live demo
+
+https://ldi-nexusflow.onrender.com
+
+It runs on a free Render instance, so the first load can take up to a minute while it wakes. The demo data resets each time it wakes. Click **Explore the demo** on the login page, or sign in with one of the demo accounts below.
 
 ## Features
 
@@ -10,8 +18,8 @@ NexusFlow brings together the team coordination of Monday.com, the task executio
 - **Projects & Kanban**: Organize work by project, drag-and-drop tasks across columns (To Do, In Progress, Blocked, Done) with keyboard support, health badges (overdue/at-risk), and progress tracking
 - **Task Management**: Titles, descriptions, priority, assignee, due dates, comments, attachments (images, PDF, TXT, CSV, DOCX, XLSX up to 10 MB), and activity history
 - **Teams**: Organize people; tasks roll up to team performance metrics (completion rate, on-time delivery)
-- **Customers & Deals**: Light CRM — track customer relationships, pipeline deals (lead → qualified → proposal → won/lost), and won revenue by month
-- **AI Operations Assistant**: Ask "Show me all overdue projects assigned to the development team and summarize the biggest risks" — get a ranked list of projects and a risk summary (days overdue, % done, blocked tasks, unassigned team members) via deterministic parsing and optional local Ollama rewording
+- **Customers & Deals**: Light CRM. Track customer relationships, pipeline deals (lead → qualified → proposal → won/lost), and won revenue by month
+- **AI Operations Assistant**: Ask "Show me all overdue projects assigned to the development team and summarize the biggest risks" and get a ranked list of projects and a risk summary (days overdue, % done, blocked tasks, unassigned team members) via deterministic parsing and optional local Ollama rewording
 - **Dashboard**: KPI cards (revenue this/last month with trend, task completion, team performance), charts (12-month revenue, team on-time rates, project status donut), top customers, activity feed, and at-risk projects
 - **Notifications**: Task assignments, task comments, role changes; newest 20 always available; mark read individually or all at once
 - **Activity Log**: Every action timestamped and scoped to workspace; survives item deletion
@@ -121,12 +129,8 @@ All runtime config is in `.env.example` (never commit `.env` or `.env.local`):
 - **No per-user write/upload quotas:** Authenticated users have no limits on task creation, comment volume, or attachment uploads
 - **SQLite single-node:** Not suitable for high-concurrency multi-machine deployments; fine for SMB workspaces (up to ~10k tasks per workspace before dashboard aggregations should move to SQL `GROUP BY`)
 - **Dashboard aggregations:** KPIs computed in JavaScript over workspace rows; scales comfortably for SMBs, move to SQL if exceeding ~10k tasks
-- **No email, real-time, or billing:** By design — these are omitted to keep the scope minimal for a portfolio project
+- **No email, real-time, or billing:** By design, these are omitted to keep the scope minimal for a portfolio project
 - **npm audit:** 4 moderate esbuild advisories in drizzle-kit CLI (not reachable at runtime); these do not block builds
-
-## Screenshots
-
-Add your own screenshots to `docs/screenshots/` to document the UI layout and flows.
 
 ## Architecture
 
@@ -138,4 +142,4 @@ This is a portfolio MVP; contributions are welcome but the scope is locked to th
 
 ## License
 
-Not yet chosen. Zero-cost, built for learning and portfolio demonstration.
+See [LICENSE](LICENSE).
