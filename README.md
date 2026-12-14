@@ -142,4 +142,4 @@ This is a portfolio MVP; contributions are welcome but the scope is locked to th
 
 ## License
 
-See [LICENSE](LICENSE).
+All rights reserved, view only. See [LICENSE](LICENSE).
